@@ -238,6 +238,8 @@
   <tr><td>Ordenar por bloques y mezclar</td><td>Aggarwal y Vitter (1988): en su modelo de disco, el merge sort es óptimo salvo un factor constante para un solo disco.</td></tr>
   <tr><td>Archivo ordenado en lugar de árbol B</td><td>Comer (1979) describe el árbol B, pensado para insertar y borrar sin reconstruir; aquí el índice se rehace entero.</td></tr>
   <tr><td>Cola sincronizada</td><td>Hoare (1974): el monitor, base de <code>synchronized</code>, <code>wait</code> y <code>notifyAll</code>.</td></tr>
+  <tr><td>Repartir tareas sobre la marcha</td><td>Leis y otros (2014), <i>morsel-driven parallelism</i>: los hilos libres van tomando pedazos pequeños. Cuando otro proceso ocupó un núcleo, el reparto fijo perdió 36.8 % de rendimiento y el dinámico 4.7 %. Trabajan en memoria, no en disco.</td></tr>
+  <tr><td>Repartir los datos en F1 … FN</td><td>DeWitt y Gray (1992): paralelismo por particiones, <i>speedup</i> y <i>scaleup</i>. Ellos usan varias máquinas; este proyecto, una.</td></tr>
   <tr><td>Indexar en varios núcleos</td><td>Peng, Fatourou y Palpanas (2021), ParIS+: indexación en disco repartida entre hilos (para series de datos).</td></tr>
   <tr><td>Límite de la ganancia</td><td>Amdahl (1967) y Karp y Flatt (1990).</td></tr>
   <tr><td>HPC en la nube y sus métricas</td><td>Sharma (2019), artículo de referencia del curso. <b>No trata indexación ni colas.</b></td></tr>
@@ -247,8 +249,10 @@
   <li>Aggarwal, A. y Vitter, J. S. (1988). The input/output complexity of sorting and related problems. <i>Communications of the ACM, 31</i>(9), 1116–1127.</li>
   <li>Amdahl, G. M. (1967). Validity of the single processor approach to achieving large scale computing capabilities. <i>AFIPS Spring Joint Computer Conference, 30</i>, 483–485.</li>
   <li>Comer, D. (1979). The ubiquitous B-tree. <i>ACM Computing Surveys, 11</i>(2), 121–137.</li>
+  <li>DeWitt, D. J. y Gray, J. (1992). Parallel database systems: the future of high performance database systems. <i>Communications of the ACM, 35</i>(6), 85–98.</li>
   <li>Hoare, C. A. R. (1974). Monitors: an operating system structuring concept. <i>Communications of the ACM, 17</i>(10), 549–557.</li>
   <li>Karp, A. H. y Flatt, H. P. (1990). Measuring parallel processor performance. <i>Communications of the ACM, 33</i>(5), 539–543.</li>
+  <li>Leis, V., Boncz, P., Kemper, A. y Neumann, T. (2014). Morsel-driven parallelism: a NUMA-aware query evaluation framework for the many-core age. <i>ACM SIGMOD</i>, 743–754.</li>
   <li>Peng, B., Fatourou, P. y Palpanas, T. (2021). ParIS+: Data series indexing on multi-core architectures. <i>IEEE TKDE, 33</i>(5), 2151–2164.</li>
   <li>Sharma, H. (2019). High performance computing in cloud environment. <i>IJCET, 10</i>(5), 183–210. HAL: hal-04686419.</li>
 </ol>
