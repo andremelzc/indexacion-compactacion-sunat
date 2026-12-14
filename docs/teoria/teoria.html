@@ -222,7 +222,7 @@
 
 <h2><span class="n">10</span>La nube y la página web</h2>
 <p>El programa y los datos viven en un <b>servidor</b>. La computadora del usuario solo manda órdenes HTTP, con <code>curl</code> o desde la página, y muestra la respuesta. Las órdenes largas devuelven un número de trabajo y se consulta <code>/estado/N</code>. Hay <b>un trabajo a la vez</b> (otro recibe 409) y cada orden lleva la clave <code>X-Clave</code> (HTTP sin cifrar: sirve para la demostración). <b>El despliegue en la nube está pendiente.</b></p>
-<p>La página <code>web/index.html</code> es un solo archivo sin librerías y <b>no calcula nada</b>: es otro cliente, igual que <code>curl</code>. Permite cargar, indexar y compactar eligiendo hilos; dar de baja por RUC, departamento o cualquier campo; buscar por cualquiera de los 12 campos; y ver los tiempos de respuesta de cada trabajo.</p>
+<p>La página <code>web/index.html</code> es un solo archivo sin librerías y <b>no calcula nada</b>: es otro cliente, igual que <code>curl</code>. Permite cargar, indexar y compactar eligiendo hilos; dar de baja y buscar por cualquiera de los 12 campos; ver los 16 archivos como cuadros que se vacían al compactar; y consultar los tiempos de respuesta de cada trabajo.</p>
 <div class="fig">
   <img src="web_bajas.png" style="width:100%;border:1px solid var(--line);border-radius:6px">
   <div class="cap">Figura 7. Después de dar de baja Lima y antes de compactar: en rayas, el espacio que PACK va a recuperar.</div>

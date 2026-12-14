@@ -47,7 +47,7 @@
     color: var(--tinta);
     font: 16px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
   }
-  .pagina { max-width: 1080px; margin: 0 auto; padding: 24px 20px 72px; }
+  .pagina { max-width: 1080px; margin: 0 auto; padding: 18px 20px 72px; }
 
   /* Cabecera */
   .cabecera {
@@ -56,7 +56,7 @@
     padding-bottom: 18px; border-bottom: 1px solid var(--linea);
   }
   h1 { margin: 0; font-size: 24px; line-height: 1.2; font-weight: 650; letter-spacing: -0.01em; }
-  .sub { margin: 4px 0 0; max-width: 48ch; color: var(--suave); font-size: 15px; }
+  .sub { margin: 4px 0 0; max-width: 72ch; color: var(--suave); font-size: 15px; }
   .acceso { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-size: 14px; }
   .acceso label { color: var(--suave); }
   .conexion { display: flex; align-items: center; gap: 7px; color: var(--suave); }
@@ -93,16 +93,16 @@
   :focus-visible { outline: 2px solid var(--accion); outline-offset: 2px; }
 
   /* El archivo */
-  .archivo { padding: 28px 0 4px; }
+  .archivo { padding: 14px 0 0; }
   .archivo-cabecera { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; }
   .tamano {
-    font-size: clamp(40px, 7vw, 64px); line-height: 1; font-weight: 300;
+    font-size: clamp(32px, 4vw, 44px); line-height: 1; font-weight: 300;
     letter-spacing: -0.03em; font-variant-numeric: tabular-nums;
   }
   .archivo-nombre { color: var(--suave); font-size: 15px; }
   .archivo-cabecera .boton { margin-left: auto; }
   .pista {
-    display: flex; height: 40px; margin: 18px 0 12px;
+    display: flex; height: 22px; margin: 10px 0 8px;
     border: 1px dashed var(--linea-fuerte); border-radius: 4px; overflow: hidden;
   }
   .tramo { height: 100%; width: 0; transition: width 0.7s cubic-bezier(0.2, 0.7, 0.2, 1); }
@@ -122,8 +122,21 @@
     background-image: repeating-linear-gradient(135deg, var(--baja) 0 3px, transparent 3px 6px);
   }
   .muestra.libre { border: 1px dashed var(--linea-fuerte); }
-  .hechos { display: flex; flex-wrap: wrap; gap: 4px 32px; margin: 16px 0 0; color: var(--suave); font-size: 15px; }
+  .hechos { display: flex; flex-wrap: wrap; gap: 4px 32px; margin: 8px 0 0; color: var(--suave); font-size: 15px; }
   .hechos b { color: var(--tinta); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  .partes { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
+  .partes .celda {
+    display: flex; flex-direction: column-reverse; height: 34px; overflow: hidden;
+    border: 1px dashed var(--linea-fuerte); border-radius: 4px;
+  }
+  .partes .celda i { display: block; transition: height 0.7s cubic-bezier(0.2, 0.7, 0.2, 1); }
+  .partes .celda i.uso { background: var(--uso); }
+  .partes .celda i.baja {
+    background-color: var(--baja-suave);
+    background-image: repeating-linear-gradient(135deg, var(--baja) 0 4px, transparent 4px 8px);
+  }
+  .partes span { display: block; text-align: center; font-size: 13px; color: var(--suave); }
 
   .siguiente { margin: 14px 0 0; font-size: 15px; }
   .siguiente b { color: var(--accion); font-weight: 600; }
@@ -145,19 +158,25 @@
   @keyframes recorre { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
 
   /* Cuerpo */
-  .cuerpo { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 48px; margin-top: 32px; }
-  .lateral { position: sticky; top: 16px; align-self: start; }
+  .cuerpo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; margin-top: 18px; }
+  .lateral { position: sticky; top: 16px; align-self: start; max-height: calc(100vh - 32px); overflow-y: auto; }
   h2 { margin: 0 0 6px; font-size: 17px; font-weight: 600; }
   .bloque { margin-bottom: 40px; }
 
-  .proceso { padding: 14px 0; border-top: 1px solid var(--linea); }
+  .proceso { position: relative; padding: 9px 0 9px 38px; border-top: 1px solid var(--linea); }
+  .paso {
+    position: absolute; left: 0; top: 12px; width: 26px; height: 26px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    border: 1px solid var(--linea-fuerte); font-size: 14px; font-weight: 600;
+  }
+  .proceso h3 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
+  .opcion { display: flex; align-items: center; gap: 6px; margin-right: 12px; font-size: 14px; color: var(--suave); }
+  .salto { flex-basis: 100%; height: 0; }
   .controles { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .controles span { color: var(--suave); font-size: 14px; }
-  .proceso p { margin: 6px 0 0; color: var(--suave); font-size: 14px; max-width: 60ch; }
+  .proceso p { margin: 4px 0 0; color: var(--suave); font-size: 14px; max-width: 60ch; }
 
   /* Busqueda */
-  .buscador { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 12px; border-top: 1px solid var(--linea); }
-  .comparar { display: flex; align-items: center; gap: 6px; flex-basis: 100%; font-size: 14px; color: var(--suave); }
   #resultado { margin-top: 14px; }
   #resultado p { margin: 0 0 8px; }
   #resultado .error { color: var(--error); }
@@ -176,7 +195,7 @@
   #resultado .pie { margin-top: 10px; }
 
   /* Registro */
-  .registro { max-height: calc(100vh - 110px); margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+  .registro { margin: 0; padding: 0; list-style: none; }
   .vacio { padding-top: 12px; border-top: 1px solid var(--linea); color: var(--suave); font-size: 14px; }
   .entrada { padding: 12px 0; border-top: 1px solid var(--linea); }
   .entrada-cabecera { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
@@ -204,12 +223,11 @@
 
   @media (max-width: 900px) {
     .cuerpo { grid-template-columns: 1fr; gap: 8px; }
-    .lateral { position: static; }
-    .registro { max-height: none; }
+    .lateral { position: static; max-height: none; }
     .fila-barra { grid-template-columns: 110px 1fr 64px; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .tramo { transition: none; }
+    .tramo, .partes .celda i { transition: none; }
     .trabajo-barra::before { animation: none; width: 100%; }
     .entrada.nueva { animation: none; }
   }
@@ -221,7 +239,7 @@
   <header class="cabecera">
     <div>
       <h1>Locales anexos de SUNAT</h1>
-      <p class="sub">Índices y compactación de un archivo de registros variables, ejecutados en el servidor.</p>
+      <p class="sub">Índices y compactación de un repositorio de archivos F1 … FN, ejecutados en el servidor.</p>
     </div>
     <div class="acceso">
       <div class="conexion" id="conexion"><span class="punto"></span><span id="conexion-texto">Sin consultar</span></div>
@@ -245,6 +263,7 @@
       <li id="i-baja"><span class="muestra baja"></span>Bajas sin compactar <b id="t-baja"></b></li>
       <li id="i-libre"><span class="muestra libre"></span>Liberado por PACK <b id="t-libre"></b></li>
     </ul>
+    <ul class="partes" id="partes" aria-label="Archivos del repositorio"></ul>
     <div class="hechos" id="hechos"></div>
     <p class="siguiente" id="siguiente" hidden></p>
 
@@ -256,85 +275,80 @@
   </div>
 
   <main class="cuerpo">
-    <div>
-      <section class="bloque" aria-labelledby="h-procesos">
-        <h2 id="h-procesos">Procesos en el servidor</h2>
+    <section aria-labelledby="h-procesos">
+      <h2 id="h-procesos">Pasos</h2>
 
-        <div class="proceso">
-          <div class="controles">
-            <button class="boton accion" type="button" id="b-cargar">Cargar datos</button>
-          </div>
-          <p>Lee el TXT de SUNAT y lo reparte en los archivos F01, F02, … con su metadata. Borra los índices anteriores.</p>
+      <div class="proceso">
+        <span class="paso" aria-hidden="true">1</span>
+        <div class="controles">
+          <button class="boton accion" type="button" id="b-cargar">Cargar datos</button>
         </div>
+        <p>Reparte el TXT de SUNAT en los archivos F01, F02, … con su metadata.</p>
+      </div>
 
-        <div class="proceso">
-          <div class="controles">
-            <button class="boton accion" type="button" id="b-index">Crear índices</button>
-            <select id="hilosIndex" aria-label="Hilos para crear los índices">
-              <option>1</option><option>2</option><option selected>4</option><option>8</option><option>16</option>
-            </select>
-            <span>hilos</span>
-          </div>
-          <p>Crea un índice por cada campo de cada archivo. Los hilos toman las tareas de una cola sincronizada.</p>
+      <div class="proceso">
+        <span class="paso" aria-hidden="true">2</span>
+        <div class="controles">
+          <button class="boton accion" type="button" id="b-index">Crear índices</button>
+          <select id="hilosIndex" aria-label="Hilos para crear los índices">
+            <option>1</option><option>2</option><option selected>4</option><option>8</option><option>16</option>
+          </select>
+          <span>hilos</span>
         </div>
+        <p>Un índice por campo y por archivo. Los hilos toman las tareas de una cola.</p>
+      </div>
 
-        <div class="proceso">
-          <div class="controles">
-            <button class="boton accion" type="button" id="b-pack">Compactar archivo</button>
-            <select id="hilosPack" aria-label="Hilos para compactar">
-              <option>1</option><option>2</option><option selected>4</option><option>8</option><option>16</option>
-            </select>
-            <span>hilos</span>
-          </div>
-          <p>Elimina de verdad los locales dados de baja en los archivos que los tengan y rehace sus índices.</p>
-        </div>
-
-        <div class="proceso">
-          <div class="controles">
-            <input class="corto" type="text" id="bajaRuc" inputmode="numeric" placeholder="RUC" aria-label="RUC a dar de baja">
-            <button class="boton accion" type="button" id="b-baja-ruc">Dar de baja por RUC</button>
-          </div>
-          <p>Marca todos los locales de ese RUC. El espacio se recupera al compactar.</p>
-        </div>
-
-        <div class="proceso">
-          <div class="controles">
-            <input class="corto" type="text" id="bajaDep" inputmode="numeric" placeholder="Código, ej. 15" aria-label="Código del departamento">
-            <button class="boton accion" type="button" id="b-baja-dep">Dar de baja un departamento</button>
-          </div>
-          <p>El código son los dos primeros dígitos del UBIGEO. El 15 es Lima.</p>
-        </div>
-
-        <div class="proceso">
-          <div class="controles">
-            <select class="campos" id="bajaCampo" aria-label="Campo para la baja"><option>RUC</option></select>
-            <input class="corto" type="text" id="bajaValor" placeholder="Valor" aria-label="Valor para la baja">
-            <button class="boton accion" type="button" id="b-baja-campo">Dar de baja por campo</button>
-          </div>
-          <p>Marca los locales cuyo campo sea exactamente ese valor.</p>
-        </div>
-        <div class="proceso">
-          <div class="controles">
-            <button class="boton accion" type="button" id="b-medir">Medir con 1, 2, 4 y 8 hilos</button>
-          </div>
-          <p>Repite la carga, los índices y la compactación con cada cantidad de hilos. Al terminar vuelve a cargar los datos originales.</p>
-        </div>
-      </section>
-
-      <section class="bloque" aria-labelledby="h-buscar">
-        <h2 id="h-buscar">Buscar con el índice</h2>
-        <div class="buscador">
+      <div class="proceso">
+        <span class="paso" aria-hidden="true">3</span>
+        <h3>Buscar con el índice</h3>
+        <div class="controles">
           <select class="campos" id="campo" aria-label="Buscar por el campo"><option>RUC</option></select>
           <input class="corto" type="text" id="buscado" placeholder="Valor" aria-label="Valor a buscar">
           <button class="boton lleno accion" type="button" id="b-buscar">Buscar</button>
-          <label class="comparar"><input type="checkbox" id="prefijo"> Los que empiezan con ese valor</label>
-          <label class="comparar"><input type="checkbox" id="comparar"> Comparar con recorrer el archivo completo</label>
+          <span class="salto"></span>
+          <label class="opcion"><input type="checkbox" id="prefijo"> Los que empiezan con ese valor</label>
+          <label class="opcion"><input type="checkbox" id="comparar"> Comparar sin índice</label>
         </div>
+      </div>
+
+      <div class="proceso">
+        <span class="paso" aria-hidden="true">4</span>
+        <h3>Dar de baja (solo marca)</h3>
+        <div class="controles">
+          <select class="campos" id="bajaCampo" aria-label="Campo para la baja"><option>RUC</option></select>
+          <input class="corto" type="text" id="bajaValor" placeholder="Valor" aria-label="Valor para la baja">
+          <button class="boton accion" type="button" id="b-baja">Dar de baja</button>
+          <span class="salto"></span>
+          <label class="opcion"><input type="checkbox" id="bajaPrefijo"> Los que empiezan con ese valor</label>
+          <button class="boton discreto" type="button" id="b-lima">Llenar ejemplo: todo Lima</button>
+        </div>
+      </div>
+
+      <div class="proceso">
+        <span class="paso" aria-hidden="true">5</span>
+        <div class="controles">
+          <button class="boton accion" type="button" id="b-pack">Compactar archivo</button>
+          <select id="hilosPack" aria-label="Hilos para compactar">
+            <option>1</option><option>2</option><option selected>4</option><option>8</option><option>16</option>
+          </select>
+          <span>hilos</span>
+        </div>
+        <p>Borra de verdad lo marcado y rehace los índices de esos archivos.</p>
+      </div>
+
+      <div class="proceso">
+        <div class="controles">
+          <button class="boton accion" type="button" id="b-medir">Medir con 1, 2, 4 y 8 hilos</button>
+        </div>
+        <p>Extra: repite todo con cada cantidad de hilos y vuelve a cargar los datos.</p>
+      </div>
+    </section>
+
+    <aside class="lateral" id="lateral">
+      <section class="bloque" id="caja-resultado" aria-labelledby="h-buscar" hidden>
+        <h2 id="h-buscar">Resultado de la búsqueda</h2>
         <div id="resultado" aria-live="polite"></div>
       </section>
-    </div>
-
-    <aside class="lateral" aria-labelledby="h-registro">
       <h2 id="h-registro">Trabajos terminados</h2>
       <ul class="registro" id="registro" aria-live="polite">
         <li class="vacio" id="vacio">Cuando termine un proceso, su resultado aparece aquí.</li>
@@ -476,10 +490,37 @@ function llenarCampos(campos) {
   }
 }
 
+// Un cuadro por archivo: azul lo activo, rayado lo dado de baja, vacio lo libre.
+function pintarPartes(e) {
+  var lista = $('partes');
+  var partes = e.partes || [];
+  // Los cuadros se crean una vez y despues solo cambian de altura
+  if (lista.children.length != partes.length) {
+    lista.textContent = '';
+    for (var n = 0; n < partes.length; n++) {
+      var item = crear('li');
+      var celda = crear('div', 'celda');
+      celda.appendChild(crear('i', 'uso'));
+      celda.appendChild(crear('i', 'baja'));
+      item.appendChild(celda);
+      item.appendChild(crear('span', '', partes[n].nombre));
+      lista.appendChild(item);
+    }
+  }
+  for (var i = 0; i < partes.length; i++) {
+    var p = partes[i];
+    var barras = lista.children[i].firstChild.children;
+    barras[0].style.height = ((p.registros - p.bajas) / e.capacidad * 100) + '%';
+    barras[1].style.height = (p.bajas / e.capacidad * 100) + '%';
+    lista.children[i].title = p.nombre + ': ' + numero(p.registros - p.bajas) + ' activos, ' + numero(p.bajas) + ' bajas';
+  }
+}
+
 function pintarArchivo(e) {
   var hechos = $('hechos');
   hechos.textContent = '';
   sugerir(e);
+  pintarPartes(e);
 
   if (!e.datos) {
     fijarMax(0);
@@ -534,6 +575,9 @@ async function actualizarEstado() {
 
 async function lanzar(ruta) {
   bloquear(true);
+  // El resultado de una busqueda anterior ya puede no ser cierto
+  $('resultado').textContent = '';
+  $('caja-resultado').hidden = true;
   var r = await llamar('POST', ruta);
   if (r == null) { bloquear(false); return; }
   if (r.codigo != 202) {
@@ -567,15 +611,6 @@ async function seguir(id) {
   ocultarAviso();
   bloquear(false);
   actualizarEstado();
-}
-
-function pedirBaja(campoId, parametro, mensaje) {
-  if ($(campoId).value.trim() == '') {
-    aviso(mensaje, true);
-    $(campoId).focus();
-    return;
-  }
-  lanzar('/baja?' + parametro + '=' + valor(campoId));
 }
 
 // ---------- Registro de trabajos ----------
@@ -700,6 +735,8 @@ async function buscar() {
   var campo = $('campo').value;
   var buscado = $('buscado').value.trim();
   caja.textContent = '';
+  $('caja-resultado').hidden = false;
+  $('lateral').scrollTop = 0;
   if (buscado == '') {
     caja.appendChild(crear('p', 'error', 'Escribe el valor que quieres buscar.'));
     $('buscado').focus();
@@ -769,17 +806,21 @@ $('clave').onchange = actualizarEstado;
 $('b-cargar').onclick = function () { lanzar('/cargar'); };
 $('b-index').onclick = function () { lanzar('/index?hilos=' + valor('hilosIndex')); };
 $('b-pack').onclick = function () { lanzar('/pack?hilos=' + valor('hilosPack')); };
-$('b-baja-ruc').onclick = function () { pedirBaja('bajaRuc', 'ruc', 'Escribe el RUC que quieres dar de baja.'); };
-$('b-baja-dep').onclick = function () { pedirBaja('bajaDep', 'dep', 'Escribe el código del departamento, por ejemplo 15.'); };
-$('b-baja-campo').onclick = function () {
+$('b-baja').onclick = function () {
   if ($('bajaValor').value.trim() == '') { aviso('Escribe el valor que quieres dar de baja.', true); $('bajaValor').focus(); return; }
-  lanzar('/baja?campo=' + encodeURIComponent($('bajaCampo').value) + '&valor=' + valor('bajaValor'));
+  var ruta = '/baja?campo=' + encodeURIComponent($('bajaCampo').value) + '&valor=' + valor('bajaValor');
+  lanzar($('bajaPrefijo').checked ? ruta + '&prefijo=si' : ruta);
+};
+// El UBIGEO empieza con el codigo del departamento: 15 es Lima
+$('b-lima').onclick = function () {
+  $('bajaCampo').value = 'UBIGEO';
+  $('bajaValor').value = '15';
+  $('bajaPrefijo').checked = true;
 };
 $('b-medir').onclick = function () { lanzar('/benchmark'); };
 $('b-buscar').onclick = buscar;
 $('buscado').onkeydown = function (ev) { if (ev.key == 'Enter') { buscar(); } };
-$('bajaRuc').onkeydown = function (ev) { if (ev.key == 'Enter') { $('b-baja-ruc').click(); } };
-$('bajaDep').onkeydown = function (ev) { if (ev.key == 'Enter') { $('b-baja-dep').click(); } };
+$('bajaValor').onkeydown = function (ev) { if (ev.key == 'Enter') { $('b-baja').click(); } };
 
 actualizarEstado();
 setInterval(function () { if (!siguiendo) { actualizarEstado(); } }, 15000);

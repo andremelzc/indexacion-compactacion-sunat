@@ -273,11 +273,18 @@ public class Servidor implements HttpHandler {
         for (int i = 0; i < cat.campos.length; i++) {
             campos = campos + (i > 0 ? "," : "") + "\"" + escapar(cat.campos[i]) + "\"";
         }
+        // Lo que la metadata dice de cada archivo, para dibujarlos en la pagina
+        String partes = "";
+        for (Parte p : cat.partes) {
+            partes = partes + (partes.length() > 0 ? "," : "") + "{\"nombre\":\"" + p.nombre
+                    + "\",\"registros\":" + p.registros + ",\"bajas\":" + p.bajas + "}";
+        }
         return "{\"datos\":true,\"indices\":" + cat.indexado() + ",\"ocupado\":false"
                 + ",\"archivos\":" + cat.partes.size()
                 + ",\"activos\":" + (cat.registros() - cat.bajas()) + ",\"bajas\":" + cat.bajas()
                 + ",\"tamano\":" + cat.tamano() + ",\"bytes_bajas\":" + cat.bytesBajas()
-                + ",\"campos\":[" + campos + "]}";
+                + ",\"campos\":[" + campos + "]"
+                + ",\"capacidad\":" + Repositorio.REGISTROS_POR_ARCHIVO + ",\"partes\":[" + partes + "]}";
     }
 
     static String describir(Trabajo t) {
