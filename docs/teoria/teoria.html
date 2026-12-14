@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Indexación y compactación en paralelo · Teoría</title>
+<style>
+  @page { size: A4; margin: 18mm 17mm 18mm 17mm; }
+  :root {
+    --ink: #1d2330; --soft: #5a6274; --line: #d9dde5; --bg: #f4f6f9;
+    --a: #1f5fbf; --a-bg: #e8f0fc; --b: #b4532a; --b-bg: #fbeee7; --c: #2e7d4f; --c-bg: #e7f4ec;
+  }
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", Calibri, Arial, sans-serif; color: var(--ink); font-size: 10.5pt; line-height: 1.5; margin: 0; background: #fff; }
+  h1 { font-size: 24pt; line-height: 1.15; margin: 0 0 6px; letter-spacing: -0.3px; }
+  h2 { font-size: 15pt; margin: 26px 0 8px; padding-bottom: 4px; border-bottom: 2px solid var(--ink); break-after: avoid; }
+  h2 .n { color: var(--a); margin-right: 6px; }
+  h3 { font-size: 11.5pt; margin: 16px 0 4px; break-after: avoid; }
+  p { margin: 0 0 8px; }
+  ul, ol { margin: 0 0 8px; padding-left: 20px; }
+  li { margin-bottom: 3px; }
+  code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 9.5pt; background: var(--bg); padding: 1px 4px; border-radius: 3px; }
+  .sub { color: var(--soft); font-size: 11.5pt; margin-bottom: 14px; }
+  .meta { color: var(--soft); font-size: 9pt; }
+  .box { border-radius: 6px; padding: 10px 13px; margin: 10px 0; break-inside: avoid; }
+  .key { background: var(--a-bg); border: 1px solid var(--a); }
+  .warn { background: var(--b-bg); border: 1px solid var(--b); }
+  .ok { background: var(--c-bg); border: 1px solid var(--c); }
+  .box b.t { display: block; margin-bottom: 3px; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0 10px; font-size: 9.6pt; break-inside: avoid; }
+  th, td { border: 1px solid var(--line); padding: 4px 7px; text-align: left; vertical-align: top; }
+  th { background: var(--bg); }
+  td.r, th.r { text-align: right; }
+  .fig { margin: 10px 0 12px; break-inside: avoid; }
+  .cap { font-size: 9pt; color: var(--soft); margin-top: 4px; }
+  /* pipeline */
+  .flow { display: flex; align-items: stretch; gap: 0; }
+  .flow .st { flex: 1; border: 1.5px solid var(--ink); border-radius: 6px; padding: 7px 8px; font-size: 9pt; background: #fff; }
+  .flow .st b { display: block; font-size: 9.6pt; }
+  .flow .ar { width: 18px; display: flex; align-items: center; justify-content: center; font-weight: bold; color: var(--soft); }
+  .flow .st.h { background: var(--a-bg); border-color: var(--a); }
+  /* registro */
+  .rec { display: flex; font-family: Consolas, monospace; font-size: 9pt; }
+  .rec div { border: 1.5px solid var(--ink); border-right: none; padding: 5px 6px; text-align: center; }
+  .rec div:last-child { border-right: 1.5px solid var(--ink); }
+  .rec .m { background: var(--b-bg); }
+  .rec .s { background: var(--bg); }
+  .rec .f { background: var(--a-bg); flex: 1; }
+  /* indice */
+  .two { display: flex; gap: 14px; align-items: flex-start; }
+  .two > div { flex: 1; }
+  .idx { border-collapse: collapse; width: 100%; font-family: Consolas, monospace; font-size: 9pt; }
+  .idx td, .idx th { border: 1px solid var(--line); padding: 2px 6px; }
+  .idx .hit { background: var(--c-bg); font-weight: bold; }
+  .idx .mid { background: var(--a-bg); }
+  /* archivo con huecos */
+  .file { display: flex; height: 26px; border: 1.5px solid var(--ink); border-radius: 4px; overflow: hidden; margin: 3px 0; }
+  .file div { border-right: 1px solid #fff; }
+  .file .v { background: #8fb2e6; } .file .d { background: repeating-linear-gradient(45deg, #e9b9a3, #e9b9a3 4px, #fbeee7 4px, #fbeee7 8px); }
+  .lbl { font-size: 9pt; color: var(--soft); }
+  /* hilos */
+  .threads { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 6px 0; }
+  .threads div { border: 1.5px solid var(--a); background: var(--a-bg); border-radius: 5px; padding: 5px; font-size: 9pt; text-align: center; }
+  .big { font-size: 20pt; font-weight: bold; line-height: 1; }
+  .cmp { display: flex; gap: 10px; margin: 8px 0; }
+  .cmp > div { flex: 1; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; text-align: center; break-inside: avoid; }
+  .pb { break-before: page; }
+  .cover { border-bottom: 3px solid var(--ink); padding-bottom: 10px; margin-bottom: 4px; }
+  .bar { height: 12px; background: var(--a); border-radius: 2px; display: inline-block; vertical-align: middle; }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <div class="meta">Proyecto · Indexación y compactación en paralelo sobre datos de SUNAT</div>
+  <h1>La teoría detrás de la presentación</h1>
+  <div class="sub">Del archivo de SUNAT a un repositorio propio en disco: cómo se carga, qué es un índice, para qué sirve PACK y dónde entran los hilos.</div>
+</div>
+
+<h2><span class="n">1</span>El problema</h2>
+<p>SUNAT publica los <b>locales anexos</b> de los contribuyentes: sucursales, almacenes y agencias que declaran además de su domicilio fiscal. Son <b>779,251 registros</b>. Con ese volumen aparecen dos problemas que tiene cualquier sistema que guarda datos en archivos:</p>
+<ol>
+  <li><b>Buscar es lento.</b> Sin ayuda, para encontrar los locales de un RUC hay que leer el archivo completo, registro por registro.</li>
+  <li><b>Borrar deja huecos.</b> Si un local se da de baja, el espacio que ocupaba sigue en el archivo. Con el tiempo el archivo se llena de datos muertos.</li>
+</ol>
+<p>El proyecto construye, desde cero y sin librerías (solo el JDK de Java), un pequeño repositorio de datos en disco que resuelve las dos cosas:</p>
+<ul>
+  <li><b>INDEX()</b> crea índices para buscar rápido → resuelve el problema 1.</li>
+  <li><b>PACK()</b> compacta el archivo y elimina de verdad lo dado de baja → resuelve el problema 2.</li>
+  <li>Ambas operaciones recorren el archivo completo, así que se hacen <b>en paralelo con hilos</b> para que tarden menos.</li>
+</ul>
+<div class="box key"><b class="t">Idea para decir en la exposición</b>Esto es, en pequeño, lo que una base de datos hace por dentro: un archivo de registros, índices para encontrarlos y una compactación para recuperar el espacio.</div>
+
+<div class="fig">
+  <div class="flow">
+    <div class="st"><b>TXT de SUNAT</b>50.5 MB, texto con campos separados por <code>|</code></div>
+    <div class="ar">→</div>
+    <div class="st"><b>Cargar</b><code>F01 … F16</code> y <code>catalogo.meta</code></div>
+    <div class="ar">→</div>
+    <div class="st h"><b>INDEX()</b>un índice por campo, con cola e hilos</div>
+    <div class="ar">→</div>
+    <div class="st"><b>Buscar / Baja</b>búsqueda binaria; marcar como borrado</div>
+    <div class="ar">→</div>
+    <div class="st h"><b>PACK()</b>archivo sin huecos, con hilos, y reindexar</div>
+  </div>
+  <div class="cap">Figura 1. El recorrido completo de los datos. En azul, las operaciones que reparten tareas entre hilos.</div>
+</div>
+
+<h2><span class="n">2</span>El dataset: ¿CSV o TXT?</h2>
+<p><b>Nunca hubo un CSV ni una conversión.</b> SUNAT entrega el archivo así: se descarga <code>padron_reducido_local_anexo.zip</code> desde la página del Padrón Reducido de RUC y, al descomprimirlo, sale directamente <code>padron_reducido_local_anexo.txt</code>.</p>
+<p>Ese TXT es un <b>archivo de texto delimitado</b>, la misma idea que un CSV, pero con dos diferencias: el separador es la barra vertical <code>|</code> en lugar de la coma, y cada línea termina también con <code>|</code>. Por eso es fácil confundirlo con un CSV.</p>
+<div class="fig">
+<pre style="font-family:Consolas,monospace;font-size:8.6pt;background:var(--bg);padding:8px 10px;border-radius:5px;margin:0;white-space:pre-wrap;">RUC|UBIGEO|TIPO DE VÍA|NOMBRE DE VÍA|CÓDIGO DE ZONA|TIPO DE ZONA|NÚMERO|KILÓMETRO|INTERIOR|LOTE|DEPARTAMENTO|MANZANA|
+10000000235|250107|JR.|UNION|A.H.|SAN DE MIRAFLORES|-|-|-|9B|-|6|
+10000000979|250105|JR.|NUEVA LUZ DE FATIMA|-|-|82|-|14|-|-|-|</pre>
+<div class="cap">Figura 2. Las primeras líneas del archivo original. La primera es el encabezado y se salta al cargar.</div>
+</div>
+<table>
+  <tr><th>Dato</th><th>Valor</th></tr>
+  <tr><td>Fuente</td><td>SUNAT, Padrón Reducido de RUC, archivo de locales anexos (datos reales y públicos)</td></tr>
+  <tr><td>Registros</td><td>779,251 (más el encabezado) · 441,610 RUC distintos</td></tr>
+  <tr><td>Tamaño</td><td>50,496,158 bytes</td></tr>
+  <tr><td>Campos</td><td>12: RUC, UBIGEO, tipo y nombre de vía, zona, número, kilómetro, interior, lote, departamento, manzana</td></tr>
+  <tr><td>Codificación</td><td>ISO-8859-1 (por eso las tildes se ven mal si se abre con otra)</td></tr>
+  <tr><td>Campo vacío</td><td>Se escribe con un guion <code>-</code></td></tr>
+</table>
+<p>Un mismo RUC puede tener muchos locales: el RUC <code>20100070970</code> tiene <b>1,021</b>. Se trabaja con el archivo de locales anexos y no con el padrón completo (unos 14 millones de filas), que no se pudo descargar. Conviene decirlo así en la presentación.</p>
+
+<h2><span class="n">3</span>Cargar: del TXT al repositorio F1 … FN</h2>
+<p><code>/cargar</code> lee el TXT línea por línea y lo reparte en archivos binarios propios: <b>F01, F02, … F16</b>, con hasta 50,000 registros cada uno. Es lo que pide el enunciado: un repositorio como sucesión de archivos de acceso directo.</p>
+<div class="fig">
+  <div class="rec"><div class="m">borrado<br>1 byte</div><div class="s">tamaño total<br>2 bytes</div><div class="f">largo + RUC</div><div class="f">largo + UBIGEO</div><div class="f">largo + tipo de vía</div><div class="f">… (12 campos)</div></div>
+  <div class="cap">Figura 3. Un registro. Cada campo lleva delante 1 byte con su largo, así que la longitud es variable.</div>
+</div>
+<h3>La metadata dirige todo</h3>
+<p><code>catalogo.meta</code> guarda los nombres de los campos (salen del encabezado del TXT), cuántos bytes mide la clave de cada uno, qué archivos existen y, de cada archivo, sus registros, sus bajas y si está indexado. El programa <b>lee la metadata antes de cada operación</b>: por ejemplo, PACK solo toca los archivos que ella marca con bajas.</p>
+
+<h2><span class="n">4</span>¿Qué es un índice?</h2>
+<p>Es como el índice de un libro: no repite el contenido, solo dice <i>dónde</i> está. Aquí hay <b>un índice por cada campo de cada archivo</b>: 12 campos × 16 archivos = <b>192 índices</b>.</p>
+<div class="two fig">
+  <div>
+    <table class="idx">
+      <tr><th>#</th><th>clave (NOMBRE DE VÍA)</th><th>posición</th></tr>
+      <tr><td>0</td><td>ARICA</td><td>201</td></tr>
+      <tr class="mid"><td>1</td><td>BRASIL</td><td>8,412</td></tr>
+      <tr class="hit"><td>2</td><td>BRASIL</td><td>9,077</td></tr>
+      <tr><td>3</td><td>LOS ROSALES</td><td>130</td></tr>
+    </table>
+    <div class="cap">Figura 4. Pares (clave, posición) ordenados por clave. Las posiciones son ilustrativas.</div>
+  </div>
+  <div>
+    <p style="margin-top:0">Todas las entradas de un índice miden lo mismo (<b>ancho del campo + 8 bytes</b>). Por eso:</p>
+    <ul>
+      <li>La entrada <i>k</i> está en el byte <code>k × tamaño</code>.</li>
+      <li>Se salta a cualquiera con <code>seek()</code>, sin cargar el índice en memoria.</li>
+      <li>Se hace <b>búsqueda binaria</b>: se mira la del medio y se descarta una mitad. En un archivo de 50,000 entradas son unos 16 saltos.</li>
+    </ul>
+  </div>
+</div>
+<p>Las entradas que coinciden quedan juntas. También se pueden pedir las que <b>empiezan</b> con un valor: el <code>UBIGEO</code> que empieza con <code>15</code> es todo Lima.</p>
+<div class="box warn"><b class="t">Ojo: no es un árbol binario ni un árbol B</b>Es un <b>archivo plano de entradas ordenadas</b>. Los pasos de la búsqueda binaria parecen un árbol de decisiones, pero ese árbol no existe en el disco. Un árbol B conviene cuando se inserta todo el tiempo; aquí el índice se crea de una vez y se rehace después de compactar.</div>
+
+<h2><span class="n">5</span>La cola de sincronización de procesos</h2>
+<p>El trabajo se corta en <b>tareas</b> pequeñas y se ponen en una fila. Los hilos no tienen nada asignado: cada uno <b>saca la siguiente tarea, la hace y vuelve por otra</b>. Está en un módulo propio, <code>ColaTareas.java</code>, que usan INDEX, PACK y las bajas.</p>
+<div class="fig">
+  <div class="flow"><div class="st"><b>Hilo principal (productor)</b>pone 192 tareas</div><div class="ar">→</div><div class="st h"><b>Cola sincronizada</b>F01·RUC, F02·RUC, …, F16·MANZANA</div><div class="ar">→</div><div class="st"><b>N trabajadores (consumidores)</b>sacan una, la hacen, repiten</div></div>
+  <div class="cap">Figura 5. Modelo productor / consumidor.</div>
+</div>
+<table>
+  <tr><th style="width:26%">Pieza de Java</th><th>Para qué sirve aquí</th></tr>
+  <tr><td><code>synchronized</code></td><td>Solo un hilo a la vez toca la lista: dos no pueden tomar la misma tarea.</td></tr>
+  <tr><td><code>wait()</code></td><td>Si no hay tareas, el trabajador duerme sin gastar procesador.</td></tr>
+  <tr><td><code>notifyAll()</code></td><td>Al poner una tarea o cerrar la cola, despierta a los que duermen.</td></tr>
+</table>
+<p><b>Tiempo de respuesta:</b> cada tarea anota cuándo entró a la cola, cuándo empezó y cuándo terminó. Con eso se obtiene la espera, la ejecución y la respuesta (espera + ejecución).</p>
+<div class="box key"><b class="t">¿Por qué una cola y no un hilo por índice?</b>Un hilo fijo por índice ata la cantidad de hilos a la cantidad de índices, y el que termina antes no ayuda a nadie. Con la cola se elige cuántos hilos usar y el que se desocupa toma lo que falta.</div>
+
+<h2><span class="n">6</span>INDEX(): cómo se crean los índices</h2>
+<p>Cada tarea es un par <b>(archivo, campo)</b> y hace un <b>ordenamiento externo</b>, para que la memoria usada no crezca con el tamaño de los datos:</p>
+<ol>
+  <li>Lee su archivo y junta las claves de su campo en bloques de 20,000 entradas.</li>
+  <li>Ordena cada bloque con <b>merge sort</b> y lo guarda en un archivo temporal.</li>
+  <li>Mezcla los temporales en el índice final.</li>
+</ol>
+<p>Las tareas se encolan campo por campo. Con 4 hilos, el índice por RUC queda listo a los <b>206 ms</b> y el último (MANZANA) a los <b>2,084 ms</b>.</p>
+
+<h2><span class="n">7</span>Dar de baja y PACK</h2>
+<p><b>Baja lógica:</b> solo se cambia el primer byte del registro de 0 a 1. Es rápido, pero el registro sigue ocupando espacio y las búsquedas lo saltan.</p>
+<p><b>PACK (baja física):</b> la metadata dice qué archivos tienen bajas. Por cada uno hay una tarea que copia los registros activos a un archivo nuevo, sin huecos, y lo pone en lugar del viejo. Como las posiciones cambian, después se rehacen <b>los índices de esos archivos</b>.</p>
+<div class="fig">
+  <div class="lbl">Antes de PACK: 52,054,541 bytes (las franjas son los locales de Lima dados de baja)</div>
+  <div class="file"><div class="v" style="flex:6"></div><div class="d" style="flex:3"></div><div class="v" style="flex:4"></div><div class="d" style="flex:5"></div><div class="v" style="flex:5"></div><div class="d" style="flex:2"></div><div class="v" style="flex:4"></div><div class="d" style="flex:4"></div><div class="v" style="flex:3"></div></div>
+  <div class="lbl" style="margin-top:6px">Después de PACK: 30,676,274 bytes</div>
+  <div class="file" style="width:59%"><div class="v" style="flex:1"></div></div>
+  <div class="cap">Figura 6. Lima son 313,833 locales, el 40 % de los registros. Quedan 465,418.</div>
+</div>
+
+<h2><span class="n">8</span>HPC: cuánto se gana con más hilos</h2>
+<p>El artículo del curso (Sharma, 2019) propone medir el cómputo de alto rendimiento con la <b>aceleración</b>, el volumen procesado por segundo y la <b>eficiencia de escalado</b>. Equipo usado: Intel i5-8600K (6 núcleos), 16 GB de RAM, SSD NVMe, Windows 11, Java 21. Mejor de 3 corridas.</p>
+<table>
+  <tr><th>Hilos</th><th class="r">INDEX (ms)</th><th class="r">Aceleración</th><th class="r">Eficiencia</th><th style="width:20%">Tiempo de INDEX</th><th class="r">PACK (ms)</th><th class="r">Aceleración</th></tr>
+  <tr><td>1</td><td class="r">6,308.6</td><td class="r">1.00</td><td class="r">100 %</td><td><span class="bar" style="width:120px"></span></td><td class="r">231.4</td><td class="r">1.00</td></tr>
+  <tr><td>2</td><td class="r">3,369.5</td><td class="r">1.87</td><td class="r">94 %</td><td><span class="bar" style="width:64px"></span></td><td class="r">135.5</td><td class="r">1.71</td></tr>
+  <tr><td>4</td><td class="r">1,925.9</td><td class="r"><b>3.28</b></td><td class="r">82 %</td><td><span class="bar" style="width:37px"></span></td><td class="r">84.9</td><td class="r">2.72</td></tr>
+  <tr><td>8</td><td class="r">1,539.7</td><td class="r">4.10</td><td class="r">51 %</td><td><span class="bar" style="width:29px"></span></td><td class="r">80.6</td><td class="r">2.87</td></tr>
+</table>
+<ul>
+  <li><b>Aceleración</b> = tiempo con 1 hilo / tiempo con N hilos. <b>Eficiencia</b> = aceleración / N.</li>
+  <li>Con la <b>ley de Amdahl</b> y la métrica de Karp y Flatt, la parte secuencial de INDEX se estima en un <b>7 %</b> (con 2 y 4 hilos).</li>
+  <li>Con 8 hilos en 6 núcleos los hilos se turnan y la eficiencia cae.</li>
+  <li><b>PACK gana menos</b> porque casi todo es copiar bytes en el disco.</li>
+</ul>
+<p>Son cifras de una computadora local. Las que se presenten como finales deben medirse en la máquina de la nube.</p>
+
+<h2><span class="n">9</span>Buscar: con índice contra recorrido completo</h2>
+<table>
+  <tr><th>Búsqueda</th><th class="r">Locales</th><th class="r">Con índice</th><th class="r">Recorriendo todo</th></tr>
+  <tr><td>RUC 20100070970</td><td class="r">1,021</td><td class="r">10 – 11 ms</td><td class="r">95 – 116 ms</td></tr>
+  <tr><td>UBIGEO 250101</td><td class="r">6,789</td><td class="r">11 – 12 ms</td><td class="r">93 – 96 ms</td></tr>
+  <tr><td>NOMBRE DE VIA = BRASIL</td><td class="r">1,137</td><td class="r">11 ms</td><td class="r">103 ms</td></tr>
+</table>
+<p>Cada búsqueda consulta los 16 índices del campo, uno por archivo. Por eso un valor con pocos locales tarda casi lo mismo que uno con mil.</p>
+
+<h2><span class="n">10</span>La nube y la página web</h2>
+<p>El programa y los datos viven en un <b>servidor</b>. La computadora del usuario solo manda órdenes HTTP, con <code>curl</code> o desde la página, y muestra la respuesta. Las órdenes largas devuelven un número de trabajo y se consulta <code>/estado/N</code>. Hay <b>un trabajo a la vez</b> (otro recibe 409) y cada orden lleva la clave <code>X-Clave</code> (HTTP sin cifrar: sirve para la demostración). <b>El despliegue en la nube está pendiente.</b></p>
+<p>La página <code>web/index.html</code> es un solo archivo sin librerías y <b>no calcula nada</b>: es otro cliente, igual que <code>curl</code>. Permite cargar, indexar y compactar eligiendo hilos; dar de baja por RUC, departamento o cualquier campo; buscar por cualquiera de los 12 campos; y ver los tiempos de respuesta de cada trabajo.</p>
+<div class="fig">
+  <img src="web_bajas.png" style="width:100%;border:1px solid var(--line);border-radius:6px">
+  <div class="cap">Figura 7. Después de dar de baja Lima y antes de compactar: en rayas, el espacio que PACK va a recuperar.</div>
+</div>
+<div class="fig">
+  <img src="web_completa.png" style="width:72%;display:block;margin:0 auto;border:1px solid var(--line);border-radius:6px">
+  <div class="cap" style="text-align:center">Figura 8. La página completa.</div>
+</div>
+
+<h2><span class="n">11</span>Investigación: en qué se apoya cada decisión</h2>
+<table>
+  <tr><th style="width:30%">Decisión</th><th>Sustento</th></tr>
+  <tr><td>Ordenar por bloques y mezclar</td><td>Aggarwal y Vitter (1988): en su modelo de disco, el merge sort es óptimo salvo un factor constante para un solo disco.</td></tr>
+  <tr><td>Archivo ordenado en lugar de árbol B</td><td>Comer (1979) describe el árbol B, pensado para insertar y borrar sin reconstruir; aquí el índice se rehace entero.</td></tr>
+  <tr><td>Cola sincronizada</td><td>Hoare (1974): el monitor, base de <code>synchronized</code>, <code>wait</code> y <code>notifyAll</code>.</td></tr>
+  <tr><td>Indexar en varios núcleos</td><td>Peng, Fatourou y Palpanas (2021), ParIS+: indexación en disco repartida entre hilos (para series de datos).</td></tr>
+  <tr><td>Límite de la ganancia</td><td>Amdahl (1967) y Karp y Flatt (1990).</td></tr>
+  <tr><td>HPC en la nube y sus métricas</td><td>Sharma (2019), artículo de referencia del curso. <b>No trata indexación ni colas.</b></td></tr>
+</table>
+<h3>Referencias</h3>
+<ol style="font-size:9.3pt">
+  <li>Aggarwal, A. y Vitter, J. S. (1988). The input/output complexity of sorting and related problems. <i>Communications of the ACM, 31</i>(9), 1116–1127.</li>
+  <li>Amdahl, G. M. (1967). Validity of the single processor approach to achieving large scale computing capabilities. <i>AFIPS Spring Joint Computer Conference, 30</i>, 483–485.</li>
+  <li>Comer, D. (1979). The ubiquitous B-tree. <i>ACM Computing Surveys, 11</i>(2), 121–137.</li>
+  <li>Hoare, C. A. R. (1974). Monitors: an operating system structuring concept. <i>Communications of the ACM, 17</i>(10), 549–557.</li>
+  <li>Karp, A. H. y Flatt, H. P. (1990). Measuring parallel processor performance. <i>Communications of the ACM, 33</i>(5), 539–543.</li>
+  <li>Peng, B., Fatourou, P. y Palpanas, T. (2021). ParIS+: Data series indexing on multi-core architectures. <i>IEEE TKDE, 33</i>(5), 2151–2164.</li>
+  <li>Sharma, H. (2019). High performance computing in cloud environment. <i>IJCET, 10</i>(5), 183–210. HAL: hal-04686419.</li>
+</ol>
+
+<h2><span class="n">12</span>Resumen</h2>
+<table>
+  <tr><th style="width:22%">Paso</th><th>Qué hace</th></tr>
+  <tr><td><b>Dataset</b></td><td>TXT de SUNAT delimitado con <code>|</code>, 779,251 locales. No es un CSV convertido.</td></tr>
+  <tr><td><b>Cargar</b></td><td>Lo reparte en F01 … F16 y escribe la metadata.</td></tr>
+  <tr><td><b>INDEX()</b></td><td>192 índices (archivo × campo) con ordenamiento externo, repartidos por la cola.</td></tr>
+  <tr><td><b>Buscar</b></td><td>Búsqueda binaria por cualquier campo.</td></tr>
+  <tr><td><b>Baja</b></td><td>Marca el registro (1 byte).</td></tr>
+  <tr><td><b>PACK()</b></td><td>Reescribe los archivos con bajas y rehace sus índices.</td></tr>
+  <tr><td><b>Cola</b></td><td>Productor / consumidor con <code>synchronized</code>, <code>wait</code> y <code>notifyAll</code>.</td></tr>
+  <tr><td><b>HPC</b></td><td>INDEX ×3.28 con 4 hilos (82 % de eficiencia).</td></tr>
+</table>
+<div class="box ok"><b class="t">La frase para cerrar</b><b>Cargar</b> reparte los datos de SUNAT en archivos F1 … FN descritos por su metadata; <b>INDEX</b> crea un índice por cada campo; <b>baja</b> solo marca y <b>PACK</b> reescribe sin lo marcado; y todo ese trabajo lo reparte una <b>cola sincronizada</b> entre varios hilos.</div>
+
+</body>
+</html>

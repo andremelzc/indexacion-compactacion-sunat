@@ -40,6 +40,14 @@ El código está terminado y probado en local, y el servidor con la página web 
 
 ## Pendiente
 
+### Fase 3b · Lo pedido por el profesor
+- [x] Repositorio F01 … F16 guiado por metadata
+- [x] Índices en los 12 campos
+- [x] Cola de sincronización para INDEX, PACK y bajas
+- [x] Tiempo de respuesta, aceleración y eficiencia
+- [x] Investigación con referencias ([09](09-investigacion.md))
+- [ ] Actualizar las diapositivas (cambió cómo funcionan INDEX y PACK)
+
 ### Fase 4 · La nube
 - [ ] **Decidir el proveedor.** Depende de si el correo universitario califica para Azure for Students y de si alguien tiene tarjeta (ver [05](05-nube.md))
 - [ ] Crear la cuenta y la máquina (varios núcleos), y abrir el puerto solo a las IP del grupo

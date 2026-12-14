@@ -1,90 +1,112 @@
-// Un local anexo de SUNAT.
-// Campos (en este orden): RUC, UBIGEO, TIPO DE VIA, NOMBRE DE VIA, CODIGO DE ZONA,
-// TIPO DE ZONA, NUMERO, KILOMETRO, INTERIOR, LOTE, DEPARTAMENTO, MANZANA
+import java.io.*;
+
+// Formato de un registro de longitud variable en disco:
+//   [1 byte borrado][2 bytes tamano total][largo campo 1][campo 1][largo campo 2][campo 2]...
+// El numero de campos no esta fijo en el codigo: lo dice la metadata (Catalogo).
 public class Registro {
 
-    public static final int NUM_CAMPOS = 12;
-    public static final String[] NOMBRES = {
-        "RUC", "UBIGEO", "TIPO DE VIA", "NOMBRE DE VIA", "CODIGO DE ZONA", "TIPO DE ZONA",
-        "NUMERO", "KILOMETRO", "INTERIOR", "LOTE", "DEPARTAMENTO", "MANZANA"
-    };
-
-    public String[] campos = new String[NUM_CAMPOS];
-    public boolean borrado = false;  // true = marcado para eliminar
-    public int tamano = 0;           // cuantos bytes ocupa en el archivo
-
-    // Convierte el registro a bytes para guardarlo en disco.
-    // Formato: [1 byte borrado][2 bytes tamano total][largo campo 1][campo 1][largo campo 2][campo 2]...
-    public byte[] aBytes() throws Exception {
-        byte[][] datos = new byte[NUM_CAMPOS][];
+    // Arma los bytes de un registro activo.
+    public static byte[] aBytes(String[] campos) throws Exception {
+        byte[][] datos = new byte[campos.length][];
         int total = 3;
-        for (int i = 0; i < NUM_CAMPOS; i++) {
+        for (int i = 0; i < campos.length; i++) {
             datos[i] = campos[i].getBytes("ISO-8859-1");
+            if (datos[i].length > 255) {
+                throw new IOException("un campo pasa de 255 bytes: " + campos[i]);
+            }
             total = total + 1 + datos[i].length;
+        }
+        if (total > 65535) {
+            throw new IOException("un registro pasa de 65535 bytes");
         }
 
         byte[] b = new byte[total];
-        if (borrado) {
-            b[0] = 1;
-        } else {
-            b[0] = 0;
-        }
         b[1] = (byte) (total >> 8);
         b[2] = (byte) total;
-
         int pos = 3;
-        for (int i = 0; i < NUM_CAMPOS; i++) {
+        for (int i = 0; i < campos.length; i++) {
             b[pos] = (byte) datos[i].length;
             pos++;
-            for (int j = 0; j < datos[i].length; j++) {
-                b[pos] = datos[i][j];
-                pos++;
-            }
+            System.arraycopy(datos[i], 0, b, pos, datos[i].length);
+            pos = pos + datos[i].length;
         }
-        tamano = total;
         return b;
     }
 
-    // Hace lo contrario: arma el registro a partir de los bytes leidos del disco.
-    public static Registro desdeBytes(byte[] b) throws Exception {
-        Registro r = new Registro();
-        r.borrado = (b[0] == 1);
-        r.tamano = b.length;
+    public static boolean borrado(byte[] b) {
+        return b[0] == 1;
+    }
 
+    // Los bytes de UN campo (sin convertir los demas).
+    public static byte[] campo(byte[] b, int campo) {
         int pos = 3;
-        for (int i = 0; i < NUM_CAMPOS; i++) {
-            int largo = b[pos] & 0xFF;
-            pos++;
-            r.campos[i] = new String(b, pos, largo, "ISO-8859-1");
-            pos = pos + largo;
+        for (int i = 0; i < campo; i++) {
+            pos = pos + 1 + (b[pos] & 0xFF);
         }
+        byte[] r = new byte[b[pos] & 0xFF];
+        System.arraycopy(b, pos + 1, r, 0, r.length);
         return r;
     }
 
-    // Devuelve el valor numerico de un campo (para indexar por RUC o UBIGEO).
-    // Si el campo no es un numero (hay unos pocos RUC sucios en el archivo), devuelve -1.
-    public long clave(int campo) {
-        String texto = campos[campo].trim();
-        if (texto.length() == 0 || texto.length() > 15) {
-            return -1;
-        }
-        for (int i = 0; i < texto.length(); i++) {
-            char c = texto.charAt(i);
-            if (c < '0' || c > '9') {
-                return -1;
-            }
-        }
-        return Long.parseLong(texto);
-    }
-
-    public String toString() {
+    // El registro como texto: campo | campo | ...
+    public static String texto(byte[] b, int numCampos) throws Exception {
         String s = "";
-        for (int i = 0; i < NUM_CAMPOS; i++) {
-            s = s + campos[i];
-            if (i < NUM_CAMPOS - 1) {
+        for (int i = 0; i < numCampos; i++) {
+            s = s + new String(campo(b, i), "ISO-8859-1");
+            if (i < numCampos - 1) {
                 s = s + " | ";
             }
         }
         return s;
+    }
+
+    // Lee el SIGUIENTE registro de un flujo secuencial. Devuelve null cuando se acaba el archivo.
+    public static byte[] leerSiguiente(DataInputStream in) throws IOException {
+        int borrado = in.read();
+        if (borrado == -1) {
+            return null;
+        }
+        int tamano = in.readUnsignedShort();
+        byte[] b = new byte[tamano];
+        b[0] = (byte) borrado;
+        b[1] = (byte) (tamano >> 8);
+        b[2] = (byte) tamano;
+        in.readFully(b, 3, tamano - 3);
+        return b;
+    }
+
+    // Lee UN registro que empieza en la posicion indicada (acceso directo).
+    public static byte[] leerEn(RandomAccessFile f, long posicion) throws IOException {
+        f.seek(posicion);
+        int borrado = f.read();
+        int tamano = f.readUnsignedShort();
+        byte[] b = new byte[tamano];
+        b[0] = (byte) borrado;
+        b[1] = (byte) (tamano >> 8);
+        b[2] = (byte) tamano;
+        f.readFully(b, 3, tamano - 3);
+        return b;
+    }
+
+    // Forma en que se comparan los valores: sin espacios a los lados y en mayusculas.
+    // No cambia la cantidad de letras, asi la clave siempre cabe en el ancho del campo.
+    public static byte[] clave(byte[] valor) {
+        int ini = 0;
+        int fin = valor.length;
+        while (ini < fin && (valor[ini] & 0xFF) <= 32) {
+            ini++;
+        }
+        while (fin > ini && (valor[fin - 1] & 0xFF) <= 32) {
+            fin--;
+        }
+        byte[] r = new byte[fin - ini];
+        for (int i = 0; i < r.length; i++) {
+            int c = valor[ini + i] & 0xFF;
+            if ((c >= 'a' && c <= 'z') || (c >= 0xE0 && c <= 0xFE && c != 0xF7)) {
+                c = c - 32;
+            }
+            r[i] = (byte) c;
+        }
+        return r;
     }
 }

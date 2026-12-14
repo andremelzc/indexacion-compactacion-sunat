@@ -1,137 +1,185 @@
 import java.io.*;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 
-// INDEX() y busqueda binaria.
-// Un indice es un archivo con entradas de 16 bytes: [clave (8 bytes)][posicion en locales.dat (8 bytes)],
-// ordenadas por clave. Como no todo cabe en memoria, se ordena por bloques (ordenamiento externo):
-//   1. El archivo de datos se divide en rangos, uno por hilo.
-//   2. Cada hilo lee SU rango, arma bloques de TAM_BLOQUE entradas, ordena cada bloque
-//      (merge sort propio) y lo guarda en un archivo temporal.
-//   3. Se mezclan todos los temporales en el archivo de indice final.
+// INDEX() de UN campo de UN archivo, y busqueda binaria sobre el indice.
+//
+// Un indice es un archivo de entradas de tamano fijo: [clave (ancho del campo)][posicion (8 bytes)],
+// ordenadas por clave. Como la memoria no alcanza para cualquier tamano, se ordena por bloques
+// (ordenamiento externo):
+//   1. Se leen los registros y se juntan bloques de TAM_BLOQUE entradas.
+//   2. Cada bloque se ordena (merge sort propio) y se guarda en un archivo temporal.
+//   3. Se mezclan los temporales en el indice final.
 public class Indice {
 
-    public static final int TAM_ENTRADA = 16;
-    public static final int TAM_BLOQUE = 100000;
+    public static final int TAM_BLOQUE = 20000;
 
-    // INDEX(): crea el indice de un campo (0 = RUC, 1 = UBIGEO). Devuelve cuantas entradas tiene.
-    public static long crear(ArchivoDatos datos, int campo, String rutaIdx,
-                             String carpetaTemp, int numHilos) throws Exception {
-        new File(carpetaTemp).mkdirs();
-        long[] limites = datos.dividirEnRangos(numHilos);
+    // Devuelve cuantas entradas tiene el indice (los registros dados de baja no entran).
+    public static long crear(Catalogo cat, int parte, int campo) throws Exception {
+        int ancho = cat.anchos[campo];
+        String rutaIdx = cat.rutaIndice(parte, campo);
 
-        HiloIndice[] hilos = new HiloIndice[numHilos];
-        for (int i = 0; i < numHilos; i++) {
-            hilos[i] = new HiloIndice(datos, campo, limites[i], limites[i + 1], i, carpetaTemp);
-            hilos[i].start();
-        }
-        for (int i = 0; i < numHilos; i++) {
-            hilos[i].join();   // esperamos a que todos terminen
-        }
-
-        // Lista de archivos temporales, en el mismo orden en que aparecen en el archivo de datos
+        byte[][] claves = new byte[TAM_BLOQUE][];
+        long[] posiciones = new long[TAM_BLOQUE];
+        int n = 0;
+        int bloques = 0;
         long total = 0;
-        int cuantos = 0;
-        for (int i = 0; i < numHilos; i++) {
-            total = total + hilos[i].entradas;
-            cuantos = cuantos + hilos[i].numBloques;
-        }
-        String[] rutas = new String[cuantos];
-        int k = 0;
-        for (int i = 0; i < numHilos; i++) {
-            for (int b = 0; b < hilos[i].numBloques; b++) {
-                rutas[k] = carpetaTemp + "/h" + i + "_b" + b + ".tmp";
-                k++;
+        long pos = 0;
+
+        DataInputStream in = new DataInputStream(
+                new BufferedInputStream(new FileInputStream(cat.rutaDatos(parte)), 1 << 16));
+        byte[] r = Registro.leerSiguiente(in);
+        while (r != null) {
+            if (!Registro.borrado(r)) {
+                claves[n] = Registro.clave(Registro.campo(r, campo));
+                posiciones[n] = pos;
+                n++;
+                total++;
+                if (n == TAM_BLOQUE) {
+                    guardarBloque(claves, posiciones, n, ancho, rutaIdx + "." + bloques);
+                    bloques++;
+                    n = 0;
+                }
             }
+            pos = pos + r.length;
+            r = Registro.leerSiguiente(in);
+        }
+        in.close();
+        if (n > 0 || bloques == 0) {
+            guardarBloque(claves, posiciones, n, ancho, rutaIdx + "." + bloques);
+            bloques++;
         }
 
-        mezclar(rutas, rutaIdx);
-
-        for (int i = 0; i < rutas.length; i++) {
-            new File(rutas[i]).delete();
-        }
+        mezclar(rutaIdx, bloques, ancho);
         return total;
     }
 
-    // Mezcla los archivos temporales (ya ordenados) en un solo archivo ordenado.
-    // En cada vuelta se escribe la entrada con la clave mas pequena de las que estan "en mano".
-    private static void mezclar(String[] rutas, String rutaIdx) throws Exception {
-        int k = rutas.length;
+    static void guardarBloque(byte[][] claves, long[] posiciones, int n, int ancho, String ruta)
+            throws IOException {
+        mergeSort(claves, posiciones, new byte[n][], new long[n], 0, n);
+        DataOutputStream out = new DataOutputStream(
+                new BufferedOutputStream(new FileOutputStream(ruta), 1 << 16));
+        byte[] relleno = new byte[ancho];       // ceros para completar el ancho
+        for (int i = 0; i < n; i++) {
+            out.write(claves[i]);
+            out.write(relleno, 0, ancho - claves[i].length);
+            out.writeLong(posiciones[i]);
+        }
+        out.close();
+    }
+
+    // Mezcla los temporales (ya ordenados): siempre se escribe la menor de las claves "en mano".
+    private static void mezclar(String rutaIdx, int bloques, int ancho) throws IOException {
         DataOutputStream salida = new DataOutputStream(
-                new BufferedOutputStream(new FileOutputStream(rutaIdx), 1 << 16));
-
-        DataInputStream[] entradas = new DataInputStream[k];
-        long[] clave = new long[k];
-        long[] pos = new long[k];
-        boolean[] activo = new boolean[k];
-
-        for (int i = 0; i < k; i++) {
+                new BufferedOutputStream(new FileOutputStream(rutaIdx + ".tmp"), 1 << 16));
+        DataInputStream[] entradas = new DataInputStream[bloques];
+        byte[][] enMano = new byte[bloques][];
+        for (int i = 0; i < bloques; i++) {
             entradas[i] = new DataInputStream(new BufferedInputStream(
-                    new FileInputStream(rutas[i]), 1 << 16));
-            clave[i] = entradas[i].readLong();
-            pos[i] = entradas[i].readLong();
-            activo[i] = true;
+                    new FileInputStream(rutaIdx + "." + i), 1 << 16));
+            enMano[i] = leerEntrada(entradas[i], ancho);
         }
 
-        int vivos = k;
-        while (vivos > 0) {
+        while (true) {
             int menor = -1;
-            for (int i = 0; i < k; i++) {
-                if (activo[i] && (menor == -1 || clave[i] < clave[menor])) {
+            for (int i = 0; i < bloques; i++) {
+                if (enMano[i] != null && (menor == -1 || comparar(enMano[i], enMano[menor], ancho) < 0)) {
                     menor = i;
                 }
             }
-
-            salida.writeLong(clave[menor]);
-            salida.writeLong(pos[menor]);
-
-            try {
-                clave[menor] = entradas[menor].readLong();
-                pos[menor] = entradas[menor].readLong();
-            } catch (EOFException e) {
-                activo[menor] = false;   // ese bloque se acabo
-                vivos--;
+            if (menor == -1) {
+                break;
             }
+            salida.write(enMano[menor]);
+            enMano[menor] = leerEntrada(entradas[menor], ancho);
         }
 
         salida.close();
-        for (int i = 0; i < k; i++) {
+        for (int i = 0; i < bloques; i++) {
             entradas[i].close();
+            new File(rutaIdx + "." + i).delete();
         }
+        Files.move(new File(rutaIdx + ".tmp").toPath(), new File(rutaIdx).toPath(),
+                StandardCopyOption.REPLACE_EXISTING);
     }
 
-    // Busca una clave en el archivo de indice con busqueda binaria (sin cargar el indice en memoria).
-    // Devuelve las posiciones en locales.dat de todos los registros con esa clave.
-    public static long[] buscar(String rutaIdx, long clave) throws Exception {
-        return buscarRango(rutaIdx, clave, clave + 1);
+    private static byte[] leerEntrada(DataInputStream in, int ancho) throws IOException {
+        int primero = in.read();
+        if (primero == -1) {
+            return null;
+        }
+        byte[] e = new byte[ancho + 8];
+        e[0] = (byte) primero;
+        in.readFully(e, 1, e.length - 1);
+        return e;
     }
 
-    // Igual, pero para todas las claves que cumplan: desde <= clave < hasta.
-    // Sirve, por ejemplo, para tomar todos los UBIGEO de un departamento.
-    public static long[] buscarRango(String rutaIdx, long desde, long hasta) throws Exception {
-        RandomAccessFile f = new RandomAccessFile(rutaIdx, "r");
-        long n = f.length() / TAM_ENTRADA;
-
-        long primera = primeraEntrada(f, n, desde);   // primera entrada con clave >= desde
-        long despues = primeraEntrada(f, n, hasta);   // primera entrada con clave >= hasta
-        int cuantas = (int) (despues - primera);
-
-        long[] posiciones = new long[cuantas];
-        for (int i = 0; i < cuantas; i++) {
-            f.seek((primera + i) * TAM_ENTRADA + 8);
-            posiciones[i] = f.readLong();
+    // Compara los primeros "largo" bytes (como numeros sin signo).
+    static int comparar(byte[] a, byte[] b, int largo) {
+        for (int i = 0; i < largo; i++) {
+            int x = a[i] & 0xFF;
+            int y = b[i] & 0xFF;
+            if (x != y) {
+                return x - y;
+            }
         }
+        return 0;
+    }
+
+    // Compara dos claves de distinto largo (la mas corta va primero).
+    static int compararClaves(byte[] a, byte[] b) {
+        int c = comparar(a, b, Math.min(a.length, b.length));
+        if (c != 0) {
+            return c;
+        }
+        return a.length - b.length;
+    }
+
+    // Busqueda binaria en el archivo de indice, sin cargarlo en memoria.
+    // Devuelve las posiciones de los registros cuyo campo es igual a "valor", o que
+    // empiezan con "valor" si prefijo es true (por ejemplo, el UBIGEO que empieza con 15).
+    public static long[] buscar(Catalogo cat, int parte, int campo, byte[] valor, boolean prefijo)
+            throws IOException {
+        int ancho = cat.anchos[campo];
+        if (valor.length > ancho) {
+            return new long[0];
+        }
+        byte[] buscado = new byte[ancho];
+        System.arraycopy(valor, 0, buscado, 0, valor.length);
+        int largo = prefijo ? valor.length : ancho;
+
+        RandomAccessFile f = new RandomAccessFile(cat.rutaIndice(parte, campo), "r");
+        long n = f.length() / (ancho + 8);
+        long primera = limite(f, n, ancho, buscado, largo, false);
+        long despues = limite(f, n, ancho, buscado, largo, true);
+
+        // Las entradas que cumplen estan juntas: se leen de una sola vez
+        byte[] tramo = new byte[(int) ((despues - primera) * (ancho + 8))];
+        f.seek(primera * (ancho + 8));
+        f.readFully(tramo);
         f.close();
+
+        long[] posiciones = new long[(int) (despues - primera)];
+        DataInputStream in = new DataInputStream(new ByteArrayInputStream(tramo));
+        for (int i = 0; i < posiciones.length; i++) {
+            in.skipBytes(ancho);
+            posiciones[i] = in.readLong();
+        }
         return posiciones;
     }
 
-    // Busqueda binaria: encuentra la primera entrada cuya clave es mayor o igual a la buscada.
-    private static long primeraEntrada(RandomAccessFile f, long n, long clave) throws Exception {
+    // Primera entrada cuya clave es >= buscado (o > buscado, si "mayor" es true).
+    private static long limite(RandomAccessFile f, long n, int ancho, byte[] buscado, int largo,
+                               boolean mayor) throws IOException {
+        byte[] clave = new byte[ancho];
         long ini = 0;
         long fin = n;
         while (ini < fin) {
             long medio = (ini + fin) / 2;
-            f.seek(medio * TAM_ENTRADA);
-            long c = f.readLong();
-            if (c < clave) {
+            f.seek(medio * (ancho + 8));
+            f.readFully(clave);
+            int c = comparar(clave, buscado, largo);
+            if (c < 0 || (mayor && c == 0)) {
                 ini = medio + 1;
             } else {
                 fin = medio;
@@ -141,7 +189,7 @@ public class Indice {
     }
 
     // Merge sort: ordena claves[ini..fin) y mueve las posiciones junto con sus claves.
-    static void mergeSort(long[] claves, long[] posiciones, long[] auxClaves, long[] auxPos,
+    static void mergeSort(byte[][] claves, long[] posiciones, byte[][] auxClaves, long[] auxPos,
                           int ini, int fin) {
         if (fin - ini < 2) {
             return;
@@ -150,12 +198,10 @@ public class Indice {
         mergeSort(claves, posiciones, auxClaves, auxPos, ini, medio);
         mergeSort(claves, posiciones, auxClaves, auxPos, medio, fin);
 
-        // mezclar las dos mitades ya ordenadas
         int i = ini;
         int j = medio;
-        int k = ini;
-        while (i < medio && j < fin) {
-            if (claves[i] <= claves[j]) {
+        for (int k = ini; k < fin; k++) {
+            if (j >= fin || (i < medio && compararClaves(claves[i], claves[j]) <= 0)) {
                 auxClaves[k] = claves[i];
                 auxPos[k] = posiciones[i];
                 i++;
@@ -164,97 +210,10 @@ public class Indice {
                 auxPos[k] = posiciones[j];
                 j++;
             }
-            k++;
         }
-        while (i < medio) {
-            auxClaves[k] = claves[i];
-            auxPos[k] = posiciones[i];
-            i++;
-            k++;
-        }
-        while (j < fin) {
-            auxClaves[k] = claves[j];
-            auxPos[k] = posiciones[j];
-            j++;
-            k++;
-        }
-        for (k = ini; k < fin; k++) {
+        for (int k = ini; k < fin; k++) {
             claves[k] = auxClaves[k];
             posiciones[k] = auxPos[k];
         }
-    }
-}
-
-// Hilo que lee un rango del archivo de datos y lo convierte en bloques ordenados (archivos temporales).
-class HiloIndice extends Thread {
-
-    ArchivoDatos datos;
-    int campo;
-    long ini;
-    long fin;
-    int id;
-    String carpetaTemp;
-
-    long[] claves = new long[Indice.TAM_BLOQUE];
-    long[] posiciones = new long[Indice.TAM_BLOQUE];
-    long[] auxClaves = new long[Indice.TAM_BLOQUE];
-    long[] auxPos = new long[Indice.TAM_BLOQUE];
-
-    int numBloques = 0;   // cuantos temporales escribio este hilo
-    long entradas = 0;    // cuantas entradas en total
-
-    HiloIndice(ArchivoDatos datos, int campo, long ini, long fin, int id, String carpetaTemp) {
-        this.datos = datos;
-        this.campo = campo;
-        this.ini = ini;
-        this.fin = fin;
-        this.id = id;
-        this.carpetaTemp = carpetaTemp;
-    }
-
-    public void run() {
-        try {
-            DataInputStream in = datos.abrirDesde(ini);
-            int n = 0;
-            long pos = ini;
-
-            while (pos < fin) {
-                Registro r = ArchivoDatos.leerSiguiente(in);
-                long clave = r.clave(campo);
-                if (!r.borrado && clave != -1) {
-                    claves[n] = clave;
-                    posiciones[n] = pos;
-                    n++;
-                    if (n == Indice.TAM_BLOQUE) {
-                        guardarBloque(n);
-                        n = 0;
-                    }
-                }
-                pos = pos + r.tamano;
-            }
-            if (n > 0) {
-                guardarBloque(n);
-            }
-            in.close();
-        } catch (Exception e) {
-            System.out.println("Error en un hilo: " + e);
-        }
-    }
-
-    // Ordena el bloque que esta en memoria y lo escribe en un archivo temporal.
-    void guardarBloque(int n) throws Exception {
-        Indice.mergeSort(claves, posiciones, auxClaves, auxPos, 0, n);
-
-        String ruta = carpetaTemp + "/h" + id + "_b" + numBloques + ".tmp";
-        DataOutputStream out = new DataOutputStream(
-                new BufferedOutputStream(new FileOutputStream(ruta), 1 << 16));
-        for (int i = 0; i < n; i++) {
-            out.writeLong(claves[i]);
-            out.writeLong(posiciones[i]);
-        }
-        out.close();
-
-        numBloques++;
-        entradas = entradas + n;
     }
 }

@@ -31,48 +31,26 @@ Anotar también cuántas veces se corrió la medición y si los resultados fuero
 
 ### Computadora de un integrante
 
-**Núcleos:** ____ (completar) · **Sistema:** ____ (completar) · una corrida
+i5-8600K (6 núcleos), 16 GB, SSD NVMe, Windows 11, Java 21. Mejor de 3 corridas. INDEX = 12 campos × 16 archivos.
 
-| Hilos | INDEX (ms) | Aceleración | PACK (ms) | Aceleración |
-|---|---|---|---|---|
-| 1 | 954.7 | 1.00 | 149.8 | 1.00 |
-| 2 | 653.1 | 1.46 | 147.6 | 1.01 |
-| 4 | 509.8 | 1.87 | 129.4 | 1.16 |
-| 8 | 470.2 | 2.03 | 118.9 | 1.26 |
+| Hilos | INDEX (ms) | Aceleración | Eficiencia | PACK (ms) | Aceleración |
+|---|---|---|---|---|---|
+| 1 | 6,308.6 | 1.00 | 100 % | 231.4 | 1.00 |
+| 2 | 3,369.5 | 1.87 | 94 % | 135.5 | 1.71 |
+| 4 | 1,925.9 | 3.28 | 82 % | 84.9 | 2.72 |
+| 8 | 1,539.7 | 4.10 | 51 % | 80.6 | 2.87 |
 
-El índice tarda la mitad con 8 hilos. PACK mejora poco, porque su tiempo es muy corto y depende del disco.
+Tiempo de respuesta con 4 hilos (una corrida): primer índice listo a los 206 ms, el último a los 2,084 ms.
 
-### Entorno de pruebas del desarrollo
-
-2 núcleos, Linux, OpenJDK 21 · una corrida
-
-| Hilos | INDEX (ms) | Aceleración | PACK (ms) | Aceleración |
-|---|---|---|---|---|
-| 1 | 587.5 | 1.00 | 118.9 | 1.00 |
-| 2 | 430.5 | 1.36 | 102.2 | 1.16 |
-| 4 | 460.9 | 1.27 | 118.4 | 1.00 |
-| 8 | 483.0 | 1.22 | 126.9 | 0.94 |
-
-Con solo 2 núcleos, pasar de 2 hilos no ayuda. Es lo esperable: más hilos que núcleos no da más paralelismo.
-
-### Búsqueda con índice contra recorrido completo (entorno de pruebas)
-
-| Búsqueda | Locales | Con índice | Recorrido completo |
+| Búsqueda | Locales | Con índice (ms) | Recorrido completo (ms) |
 |---|---|---|---|
-| RUC 20100070970 | 1,021 | 3.8 ms | 177.7 ms |
-| UBIGEO 250101 | 6,789 | 3.1 ms | 173.4 ms |
+| RUC 20100070970 | 1,021 | 10 a 11 | 95 a 116 |
+| UBIGEO 250101 | 6,789 | 11 a 12 | 93 a 96 |
+| NOMBRE DE VIA = BRASIL | 1,137 | 11 | 103 |
 
-La búsqueda con índice no es instantánea cuando hay muchos locales, porque hay que leer cada uno. La diferencia con el recorrido completo es mayor cuando el RUC tiene pocos locales (en una prueba anterior, un RUC con pocos locales se buscó en 0.05 ms contra 206 ms).
+La búsqueda con índice consulta 16 índices (uno por archivo), por eso un valor con pocos locales tarda casi lo mismo que uno con mil.
 
-### Efecto de PACK (entorno de pruebas)
-
-Dando de baja el departamento 15 (Lima):
-
-| Dato | Valor |
-|---|---|
-| Locales dados de baja | 313,833 (40 % de los registros, 41 % de los bytes) |
-| Registros conservados | 465,418 |
-| Tamaño de `locales.dat` | 52,054,541 → 30,676,274 bytes |
+Efecto de PACK al dar de baja Lima: 313,833 locales, de 52,054,541 a 30,676,274 bytes.
 
 ## Cómo presentar las cifras
 

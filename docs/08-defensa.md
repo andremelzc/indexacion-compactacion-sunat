@@ -15,36 +15,42 @@ El curso pide construirlo de cero y sin librerías, trabajando en disco. Lo que 
 **¿Por qué estos datos?**
 Son reales y públicos, tienen campos de largo variable y dos claves naturales (RUC y UBIGEO). No es el padrón completo, sino el archivo de locales anexos (779,251 registros).
 
-## Sobre los índices
+## Sobre el repositorio y los índices
 
-**¿Por qué las entradas del índice miden todas 16 bytes?**
-Porque así la entrada número *k* está en la posición `16·k`, y se puede hacer búsqueda binaria directamente sobre el archivo sin cargarlo en memoria.
+**¿Qué son F1 … FN?**
+Los datos están repartidos en 16 archivos de hasta 50,000 registros. Cada uno tiene sus índices y la metadata (`catalogo.meta`) los describe.
 
-**¿Cómo se ordena un archivo que no cabe en memoria?**
-Con ordenamiento externo: se parte en bloques de 100,000 entradas, cada bloque se ordena y se guarda en un archivo temporal, y después se mezclan todos los temporales en el índice final.
+**¿Cuántos índices hay?**
+Uno por cada campo de cada archivo: 12 × 16 = 192.
 
-**¿Qué pasa con los RUC que no son numéricos?**
-Son 9 filas. Se guardan, pero no entran al índice por RUC, que por eso tiene 779,242 entradas.
+**¿Es un árbol binario o un árbol B?**
+No. Es un archivo de entradas de tamaño fijo ordenadas, con búsqueda binaria.
 
-**¿Por qué un RUC devuelve varios registros?**
-Porque un contribuyente puede tener muchos locales anexos. El índice guarda una entrada por local.
+**¿Cómo se ordena algo que no cabe en memoria?**
+Con ordenamiento externo: bloques de 20,000 entradas, cada uno a un temporal, y después una mezcla.
 
-## Sobre PACK y los hilos
+## Sobre la cola, PACK y los hilos
 
-**¿Cómo divide PACK el trabajo entre hilos sin romper registros?**
-Corta el archivo en rangos, y cada corte cae al inicio de un registro (se leen solo las cabeceras para encontrarlo). Cada hilo cuenta los bytes que va a conservar, una suma de prefijos dice dónde empieza a escribir cada uno, y todos copian a la vez en zonas que no se pisan.
+**¿Cómo funciona la cola de sincronización?**
+El hilo principal pone tareas y los trabajadores las sacan. `synchronized` evita que dos tomen la misma, `wait()` duerme al que no tiene trabajo y `notifyAll()` lo despierta.
 
-**¿Por qué hay que reconstruir los índices después de PACK?**
-Porque al compactar, los registros cambian de posición y las posiciones guardadas en el índice dejan de ser válidas.
+**¿Por qué no un hilo por índice?**
+Habría que crear tantos hilos como índices (192) o repartirlos de antemano. Con la cola se elige la cantidad de hilos y el que se desocupa toma lo que falta.
+
+**¿Qué es el tiempo de respuesta?**
+El que pasa desde que una tarea entra a la cola hasta que termina: espera más ejecución.
+
+**¿Cómo trabaja PACK en paralelo?**
+Cada archivo con bajas es una tarea: un hilo lo copia sin los registros marcados. Los archivos son independientes, así que no hay que coordinar posiciones.
+
+**¿Por qué hay que rehacer índices después de PACK?**
+Porque los registros cambian de posición. Solo se rehacen los de los archivos compactados.
 
 **¿Por qué dar de baja no libera espacio?**
-Solo cambia el primer byte del registro, de 0 a 1. El espacio se recupera recién con PACK.
+Solo cambia el primer byte del registro. El espacio se recupera con PACK.
 
 **¿Por qué la mejora con más hilos es limitada?**
-Porque no todo se paraleliza: dividir el archivo y la mezcla final de los bloques ordenados se hacen en un solo hilo, y el disco tiene un límite de velocidad. Es la idea de la ley de Amdahl. Además, usar más hilos que núcleos no da más paralelismo. Las cifras están en [07](07-mediciones.md).
-
-**¿Por qué los hilos escriben a la vez en el mismo archivo sin problemas?**
-Porque cada uno escribe solo en su zona, calculada de antemano con la suma de prefijos. Las zonas no se solapan.
+Queda una parte secuencial (cerca del 7 % en INDEX), el disco es compartido y con más hilos que núcleos solo se turnan. Ver [09](09-investigacion.md).
 
 ## Sobre la nube y el servidor
 
@@ -66,7 +72,7 @@ Poco: la clave viaja sin cifrar. Sirve para la demostración. La protección rea
 ## Sobre las limitaciones (conviene decirlas antes de que las pregunten)
 
 - Se usa el archivo de locales anexos, no el padrón completo.
-- Si el servidor se cae justo mientras PACK reemplaza el archivo, hay que recuperar `locales.dat.nuevo` a mano.
+- Si el equipo se apaga a mitad de PACK, hay que volver a cargar los datos.
 - Los números de la nube son los que se midieron en la máquina elegida; las pruebas locales son preliminares.
 - Un campo no puede pasar de 255 bytes ni un registro de 65,535.
 

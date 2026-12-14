@@ -3,7 +3,7 @@
 **Caso práctico:** locales anexos de contribuyentes, con datos reales del Padrón Reducido de SUNAT.
 **Curso:** Programación Concurrente y Paralela · UNMSM · Grupo 12 · Semestre 2026-II
 
-Un repositorio de archivos binarios en disco, con registros de longitud variable, que se puede **indexar** (para buscar en una fracción de milisegundo) y **compactar** (para eliminar físicamente los registros dados de baja). Ambos procesos usan **hilos** y se ejecutan en un **servidor** que se controla con una llamada externa: una página web o la línea de comandos. Todo está hecho con el JDK de Java, sin librerías de terceros.
+Un repositorio de archivos binarios en disco (F01 … FN, descritos por su metadata), con registros de longitud variable, que se puede **indexar** por cualquier campo y **compactar** (para eliminar físicamente los registros dados de baja). Ambos procesos usan **hilos** que toman tareas de una **cola sincronizada** y se ejecutan en un **servidor** que se controla con una llamada externa: una página web o la línea de comandos. Todo está hecho con el JDK de Java, sin librerías de terceros.
 
 ## Estado actual
 
@@ -45,15 +45,16 @@ Más detalle en [docs/06-guia-de-uso.md](docs/06-guia-de-uso.md).
 | [06 · Guía de uso](docs/06-guia-de-uso.md) | Cómo usar la página y la consola, y qué significa cada campo |
 | [07 · Mediciones](docs/07-mediciones.md) | Resultados preliminares y tablas para llenar con la nube |
 | [08 · Para la defensa](docs/08-defensa.md) | Preguntas que cada integrante debe poder responder |
+| [09 · Investigación](docs/09-investigacion.md) | Sustento del diseño, resultados y referencias |
 
 ## Estructura de carpetas
 
 ```
-src/      código Java (Main, Servidor, Trabajo, Registro, ArchivoDatos, Indice, Compactador)
+src/      código Java (Main, Servidor, Trabajo, Repositorio, Catalogo, ColaTareas, Registro, Indice, Compactador)
 web/      la página web (un solo archivo, sin librerías)
 datos/    el archivo de texto de SUNAT (padron_reducido_local_anexo.txt), incluido en el repo
 docs/     la documentación
-salida/   se crea sola al cargar los datos: locales.dat, índices y metadatos
+salida/   se crea sola al cargar los datos: repo/ con F01.dat …, índices y catalogo.meta
 out/      se crea al compilar
 ```
 

@@ -18,16 +18,17 @@ import java.util.Locale;
 //   GET  /                      la pagina web (no pide clave)
 //   GET  /estado                estado general del repositorio
 //   GET  /estado/<id>           como va un trabajo
-//   GET  /buscar?ruc=...        busqueda con indice (o ?ubigeo=...; con &comparar=si tambien mide el recorrido secuencial)
-//   POST /cargar                carga el TXT de SUNAT a locales.dat
-//   POST /index?hilos=N         INDEX()
-//   POST /pack?hilos=N          PACK() y reindexado
-//   POST /baja?ruc=...          da de baja los locales de un RUC (o ?dep=15 para un departamento)
+//   GET  /buscar?campo=NOMBRE+DE+VIA&valor=BRASIL   busqueda con indice por cualquier campo
+//        (atajos: ?ruc=... y ?ubigeo=...; &prefijo=si busca los que empiezan asi;
+//         &comparar=si tambien mide el recorrido secuencial)
+//   POST /cargar                carga el TXT de SUNAT repartido en F01, F02, ...
+//   POST /index?hilos=N         INDEX() de todos los campos, con la cola de tareas
+//   POST /pack?hilos=N          PACK() y reindexado, con la cola de tareas
+//   POST /baja?campo=...&valor=...   da de baja (atajos: ?ruc=... o ?dep=15 para un departamento)
 //   POST /benchmark             prueba con 1, 2, 4 y 8 hilos
 public class Servidor implements HttpHandler {
 
     static String clave = "demo";
-    static ArchivoDatos datos;
     static HashMap<Integer, Trabajo> trabajos = new HashMap<Integer, Trabajo>();
     static Trabajo actual = null;   // el trabajo que esta corriendo (null = libre)
     static int contador = 0;
@@ -44,9 +45,6 @@ public class Servidor implements HttpHandler {
             clave = args[1];
         }
 
-        new File("salida").mkdirs();
-        datos = new ArchivoDatos(Main.DATOS, Main.META);
-
         HttpServer servidor = HttpServer.create(new InetSocketAddress(puerto), 0);
         servidor.createContext("/", new Servidor());
         servidor.start();
@@ -54,16 +52,16 @@ public class Servidor implements HttpHandler {
     }
 
     // Solo un trabajo largo a la vez: mientras uno corre, los archivos estan cambiando.
-    static synchronized Trabajo iniciar(String tipo, int hilos, long valor) {
+    static synchronized boolean iniciar(Trabajo t) {
         if (actual != null) {
-            return null;
+            return false;
         }
         contador++;
-        Trabajo t = new Trabajo(contador, tipo, hilos, valor);
+        t.id = contador;
         trabajos.put(t.id, t);
         actual = t;
         t.start();
-        return t;
+        return true;
     }
 
     static synchronized void terminar(Trabajo t) {
@@ -148,7 +146,7 @@ public class Servidor implements HttpHandler {
     // Arranca un trabajo largo (cargar, index, pack, baja, benchmark) despues de revisar que se pueda.
     static void lanzar(HttpExchange ex, String ruta, String consulta) throws Exception {
         String tipo = ruta.substring(1);
-        int hilos = 2;
+        int hilos = 4;
         if (param(consulta, "hilos") != null) {
             hilos = Integer.parseInt(param(consulta, "hilos"));
         }
@@ -156,123 +154,147 @@ public class Servidor implements HttpHandler {
             responder(ex, 400, "application/json", error("hilos debe estar entre 1 y 64"));
             return;
         }
-        long valor = 0;
+        if (actual != null) {
+            responder(ex, 409, "application/json", error("hay un trabajo en curso, espera a que termine"));
+            return;
+        }
 
+        Trabajo t = new Trabajo(0, tipo, hilos);
         if (tipo.equals("cargar") || tipo.equals("benchmark")) {
             if (!new File(Main.TXT).exists()) {
                 responder(ex, 400, "application/json", error("no se encuentra " + Main.TXT));
                 return;
             }
-        } else if (!new File(Main.DATOS).exists()) {
+        } else if (!Catalogo.existe(Main.REPO)) {
             responder(ex, 400, "application/json", error("primero hay que cargar los datos (POST /cargar)"));
             return;
         }
 
         if (tipo.equals("baja")) {
+            Catalogo cat = Catalogo.leer(Main.REPO);
             if (param(consulta, "ruc") != null) {
-                tipo = "baja_ruc";
-                valor = Long.parseLong(param(consulta, "ruc"));
-                if (!new File(Main.IDX_RUC).exists()) {
-                    responder(ex, 400, "application/json", error("primero hay que crear los indices (POST /index)"));
-                    return;
-                }
+                t.campo = cat.campo("RUC");
+                t.valor = param(consulta, "ruc");
             } else if (param(consulta, "dep") != null) {
-                tipo = "baja_dep";
-                valor = Long.parseLong(param(consulta, "dep"));
-                if (!new File(Main.IDX_UBIGEO).exists()) {
-                    responder(ex, 400, "application/json", error("primero hay que crear los indices (POST /index)"));
-                    return;
-                }
+                t.campo = cat.campo("UBIGEO");        // el UBIGEO empieza con el departamento
+                t.valor = param(consulta, "dep");
+                t.prefijo = true;
+            } else if (param(consulta, "campo") != null && param(consulta, "valor") != null) {
+                t.campo = cat.campo(param(consulta, "campo"));
+                t.valor = param(consulta, "valor");
+                t.prefijo = "si".equals(param(consulta, "prefijo"));
             } else {
-                responder(ex, 400, "application/json", error("falta ruc=... o dep=..."));
+                responder(ex, 400, "application/json", error("falta ruc=..., dep=... o campo=...&valor=..."));
+                return;
+            }
+            if (t.campo < 0) {
+                responder(ex, 400, "application/json", error("ese campo no existe"));
+                return;
+            }
+            if (t.valor.trim().length() == 0) {
+                responder(ex, 400, "application/json", error("el valor no puede estar vacio"));
+                return;
+            }
+            if (!cat.indexado()) {
+                responder(ex, 400, "application/json", error("primero hay que crear los indices (POST /index)"));
                 return;
             }
         }
 
-        Trabajo t = iniciar(tipo, hilos, valor);
-        if (t == null) {
+        if (!iniciar(t)) {
             responder(ex, 409, "application/json", error("hay un trabajo en curso, espera a que termine"));
         } else {
             responder(ex, 202, "application/json", "{\"id\":" + t.id + ",\"tipo\":\"" + t.tipo + "\"}");
         }
     }
 
-    // Busqueda con el indice. Si hay un trabajo corriendo, se rechaza: los archivos estan cambiando.
+    // Busqueda con los indices. Si hay un trabajo corriendo, se rechaza: los archivos estan cambiando.
     static void buscar(HttpExchange ex, String consulta) throws Exception {
         if (actual != null) {
             responder(ex, 409, "application/json", error("hay un trabajo en curso, espera a que termine"));
             return;
         }
-        int campo = 0;
-        String rutaIdx = Main.IDX_RUC;
-        String texto = param(consulta, "ruc");
-        if (texto == null) {
-            campo = 1;
-            rutaIdx = Main.IDX_UBIGEO;
-            texto = param(consulta, "ubigeo");
-        }
-        if (texto == null) {
-            responder(ex, 400, "application/json", error("falta ruc=... o ubigeo=..."));
+        if (!Catalogo.existe(Main.REPO) || !Catalogo.leer(Main.REPO).indexado()) {
+            responder(ex, 400, "application/json", error("primero hay que cargar los datos y crear los indices"));
             return;
         }
-        if (!new File(rutaIdx).exists()) {
-            responder(ex, 400, "application/json", error("primero hay que crear los indices (POST /index)"));
+        Catalogo cat = Catalogo.leer(Main.REPO);
+        String nombre = param(consulta, "campo");
+        String valor = param(consulta, "valor");
+        if (param(consulta, "ruc") != null) {
+            nombre = "RUC";
+            valor = param(consulta, "ruc");
+        } else if (param(consulta, "ubigeo") != null) {
+            nombre = "UBIGEO";
+            valor = param(consulta, "ubigeo");
+        }
+        if (nombre == null || valor == null || valor.trim().length() == 0) {
+            responder(ex, 400, "application/json", error("falta campo=...&valor=... (o ruc=..., ubigeo=...)"));
             return;
         }
-        long valor = Long.parseLong(texto);
+        int campo = cat.campo(nombre);
+        if (campo < 0) {
+            responder(ex, 400, "application/json", error("ese campo no existe"));
+            return;
+        }
+        boolean prefijo = "si".equals(param(consulta, "prefijo"));
 
-        long inicio = System.nanoTime();
-        long[] posiciones = Indice.buscar(rutaIdx, valor);
-        double ms = (System.nanoTime() - inicio) / 1000000.0;
-
-        RandomAccessFile f = new RandomAccessFile(Main.DATOS, "r");
-        String lista = "";
-        int activos = 0;
-        for (int i = 0; i < posiciones.length; i++) {
-            Registro r = ArchivoDatos.leerEn(f, posiciones[i]);
-            if (!r.borrado) {
-                if (activos < 10) {
-                    if (activos > 0) {
-                        lista = lista + ",";
-                    }
-                    lista = lista + "\"" + escapar(r.toString()) + "\"";
-                }
-                activos++;
+        Consulta q = Repositorio.buscar(cat, campo, valor, prefijo, 10);
+        StringBuilder lista = new StringBuilder();
+        for (String r : q.registros) {
+            if (lista.length() > 0) {
+                lista.append(',');
             }
+            lista.append('"').append(escapar(r)).append('"');
         }
-        f.close();
-
-        String json = "{\"encontrados\":" + activos + ",\"bajas_ignoradas\":" + (posiciones.length - activos)
-                + ",\"ms\":" + num(ms) + ",\"registros\":[" + lista + "]";
+        String json = "{\"encontrados\":" + q.encontrados + ",\"bajas_ignoradas\":" + q.ignorados
+                + ",\"ms\":" + num(q.ms) + ",\"registros\":[" + lista + "]";
         if ("si".equals(param(consulta, "comparar"))) {
-            inicio = System.nanoTime();
-            long n = datos.buscarSecuencial(campo, valor);
+            long inicio = System.nanoTime();
+            long n = Repositorio.buscarSecuencial(cat, campo, valor, prefijo);
             json = json + ",\"ms_secuencial\":" + num((System.nanoTime() - inicio) / 1000000.0)
                     + ",\"encontrados_secuencial\":" + n;
         }
         responder(ex, 200, "application/json", json + "}");
     }
 
+    // El estado sale de la metadata: no hace falta recorrer los datos.
     static String estadoGeneral() throws Exception {
-        boolean hayDatos = new File(Main.DATOS).exists();
-        boolean hayIndices = new File(Main.IDX_RUC).exists() && new File(Main.IDX_UBIGEO).exists();
-        String json = "{\"datos\":" + hayDatos + ",\"indices\":" + hayIndices;
-        if (actual != null) {
-            json = json + ",\"ocupado\":true,\"trabajo\":" + actual.id + ",\"tipo\":\"" + actual.tipo + "\"";
-        } else {
-            json = json + ",\"ocupado\":false";
-            if (hayDatos) {
-                long[] e = datos.estadisticas();
-                json = json + ",\"activos\":" + e[0] + ",\"bajas\":" + e[1]
-                        + ",\"tamano\":" + new File(Main.DATOS).length() + ",\"bytes_bajas\":" + e[2];
-            }
+        boolean hayDatos = Catalogo.existe(Main.REPO);
+        Trabajo enCurso = actual;
+        if (enCurso != null) {
+            return "{\"ocupado\":true,\"trabajo\":" + enCurso.id + ",\"tipo\":\"" + enCurso.tipo + "\"}";
         }
-        return json + "}";
+        if (!hayDatos) {
+            return "{\"datos\":false,\"indices\":false,\"ocupado\":false}";
+        }
+        Catalogo cat = Catalogo.leer(Main.REPO);
+        String campos = "";
+        for (int i = 0; i < cat.campos.length; i++) {
+            campos = campos + (i > 0 ? "," : "") + "\"" + escapar(cat.campos[i]) + "\"";
+        }
+        return "{\"datos\":true,\"indices\":" + cat.indexado() + ",\"ocupado\":false"
+                + ",\"archivos\":" + cat.partes.size()
+                + ",\"activos\":" + (cat.registros() - cat.bajas()) + ",\"bajas\":" + cat.bajas()
+                + ",\"tamano\":" + cat.tamano() + ",\"bytes_bajas\":" + cat.bytesBajas()
+                + ",\"campos\":[" + campos + "]}";
     }
 
     static String describir(Trabajo t) {
         return "{\"id\":" + t.id + ",\"tipo\":\"" + t.tipo + "\",\"estado\":\"" + t.estado + "\",\"hilos\":"
-                + t.hilos + ",\"ms\":" + num(t.ms()) + ",\"resultado\":\"" + escapar(t.resultado) + "\"}";
+                + t.hilos + ",\"ms\":" + num(t.ms()) + ",\"resultado\":\"" + escapar(t.resultado)
+                + "\",\"detalle\":[" + lineas(t) + "]}";
+    }
+
+    // Las lineas de detalle de un trabajo, solo cuando ya termino.
+    static String lineas(Trabajo t) {
+        String r = "";
+        if (!t.estado.equals("en curso")) {
+            for (String linea : t.detalle) {
+                r = r + (r.length() > 0 ? "," : "") + "\"" + escapar(linea) + "\"";
+            }
+        }
+        return r;
     }
 
     static String error(String mensaje) {

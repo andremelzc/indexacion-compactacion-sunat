@@ -157,12 +157,6 @@
 
   /* Busqueda */
   .buscador { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 12px; border-top: 1px solid var(--linea); }
-  .segmentos { display: inline-flex; border: 1px solid var(--linea-fuerte); border-radius: 6px; overflow: hidden; }
-  .seg { position: relative; }
-  .seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
-  .seg label { display: block; padding: 8px 14px; font-size: 15px; cursor: pointer; }
-  .seg input:checked + label { background: var(--accion); color: var(--sobre-accion); }
-  .seg input:focus-visible + label { outline: 2px solid var(--accion); outline-offset: -3px; }
   .comparar { display: flex; align-items: center; gap: 6px; flex-basis: 100%; font-size: 14px; color: var(--suave); }
   #resultado { margin-top: 14px; }
   #resultado p { margin: 0 0 8px; }
@@ -239,7 +233,7 @@
   <section class="archivo" aria-label="Estado del archivo de datos">
     <div class="archivo-cabecera">
       <div class="tamano" id="tamano">Consultando</div>
-      <div class="archivo-nombre">locales.dat</div>
+      <div class="archivo-nombre">repositorio F1 … FN</div>
       <button class="boton discreto" id="actualizar" type="button">Actualizar</button>
     </div>
     <div class="pista" aria-hidden="true">
@@ -270,29 +264,29 @@
           <div class="controles">
             <button class="boton accion" type="button" id="b-cargar">Cargar datos</button>
           </div>
-          <p>Lee el TXT de SUNAT y crea locales.dat. Borra los índices anteriores.</p>
+          <p>Lee el TXT de SUNAT y lo reparte en los archivos F01, F02, … con su metadata. Borra los índices anteriores.</p>
         </div>
 
         <div class="proceso">
           <div class="controles">
             <button class="boton accion" type="button" id="b-index">Crear índices</button>
             <select id="hilosIndex" aria-label="Hilos para crear los índices">
-              <option>1</option><option selected>2</option><option>4</option><option>8</option><option>16</option>
+              <option>1</option><option>2</option><option selected>4</option><option>8</option><option>16</option>
             </select>
             <span>hilos</span>
           </div>
-          <p>Ordena el archivo por RUC y por UBIGEO para poder buscar sin recorrerlo entero.</p>
+          <p>Crea un índice por cada campo de cada archivo. Los hilos toman las tareas de una cola sincronizada.</p>
         </div>
 
         <div class="proceso">
           <div class="controles">
             <button class="boton accion" type="button" id="b-pack">Compactar archivo</button>
             <select id="hilosPack" aria-label="Hilos para compactar">
-              <option>1</option><option selected>2</option><option>4</option><option>8</option><option>16</option>
+              <option>1</option><option>2</option><option selected>4</option><option>8</option><option>16</option>
             </select>
             <span>hilos</span>
           </div>
-          <p>Elimina de verdad los locales dados de baja y vuelve a crear los índices.</p>
+          <p>Elimina de verdad los locales dados de baja en los archivos que los tengan y rehace sus índices.</p>
         </div>
 
         <div class="proceso">
@@ -313,6 +307,14 @@
 
         <div class="proceso">
           <div class="controles">
+            <select class="campos" id="bajaCampo" aria-label="Campo para la baja"><option>RUC</option></select>
+            <input class="corto" type="text" id="bajaValor" placeholder="Valor" aria-label="Valor para la baja">
+            <button class="boton accion" type="button" id="b-baja-campo">Dar de baja por campo</button>
+          </div>
+          <p>Marca los locales cuyo campo sea exactamente ese valor.</p>
+        </div>
+        <div class="proceso">
+          <div class="controles">
             <button class="boton accion" type="button" id="b-medir">Medir con 1, 2, 4 y 8 hilos</button>
           </div>
           <p>Repite la carga, los índices y la compactación con cada cantidad de hilos. Al terminar vuelve a cargar los datos originales.</p>
@@ -322,12 +324,10 @@
       <section class="bloque" aria-labelledby="h-buscar">
         <h2 id="h-buscar">Buscar con el índice</h2>
         <div class="buscador">
-          <div class="segmentos" role="radiogroup" aria-label="Buscar por">
-            <span class="seg"><input type="radio" name="campo" id="c-ruc" value="ruc" checked><label for="c-ruc">RUC</label></span>
-            <span class="seg"><input type="radio" name="campo" id="c-ubigeo" value="ubigeo"><label for="c-ubigeo">UBIGEO</label></span>
-          </div>
-          <input class="corto" type="text" id="buscado" inputmode="numeric" placeholder="Valor" aria-label="Valor a buscar">
+          <select class="campos" id="campo" aria-label="Buscar por el campo"><option>RUC</option></select>
+          <input class="corto" type="text" id="buscado" placeholder="Valor" aria-label="Valor a buscar">
           <button class="boton lleno accion" type="button" id="b-buscar">Buscar</button>
+          <label class="comparar"><input type="checkbox" id="prefijo"> Los que empiezan con ese valor</label>
           <label class="comparar"><input type="checkbox" id="comparar"> Comparar con recorrer el archivo completo</label>
         </div>
         <div id="resultado" aria-live="polite"></div>
@@ -360,8 +360,7 @@ var NOMBRES = {
   cargar: 'Cargar datos',
   index: 'Crear índices',
   pack: 'Compactar archivo',
-  baja_ruc: 'Baja por RUC',
-  baja_dep: 'Baja por departamento',
+  baja: 'Dar de baja',
   benchmark: 'Medición con 1, 2, 4 y 8 hilos'
 };
 
@@ -465,6 +464,18 @@ function sugerir(e) {
   linea.appendChild(document.createTextNode(motivo));
 }
 
+// Llena las listas de campos con lo que dice la metadata del repositorio.
+function llenarCampos(campos) {
+  var listas = document.querySelectorAll('select.campos');
+  for (var i = 0; i < listas.length; i++) {
+    if (listas[i].options.length == campos.length) { continue; }
+    var elegido = listas[i].value;
+    listas[i].textContent = '';
+    for (var c = 0; c < campos.length; c++) { listas[i].appendChild(crear('option', '', campos[c])); }
+    if (campos.indexOf(elegido) >= 0) { listas[i].value = elegido; }
+  }
+}
+
 function pintarArchivo(e) {
   var hechos = $('hechos');
   hechos.textContent = '';
@@ -479,6 +490,7 @@ function pintarArchivo(e) {
     return;
   }
 
+  llenarCampos(e.campos);
   if (e.tamano > tamanoMax) { fijarMax(e.tamano); }
   var enUso = e.tamano - e.bytes_bajas;
   var liberado = tamanoMax - e.tamano;
@@ -494,6 +506,7 @@ function pintarArchivo(e) {
   $('i-baja').hidden = (e.bytes_bajas == 0);
   $('i-libre').hidden = (liberado <= 0);
 
+  hechos.appendChild(hecho(numero(e.archivos), 'archivos'));
   hechos.appendChild(hecho(numero(e.activos), 'registros activos'));
   hechos.appendChild(hecho(numero(e.bajas), 'bajas sin compactar'));
   hechos.appendChild(crear('span', '', e.indices ? 'Índices creados' : 'Índices sin crear'));
@@ -568,14 +581,13 @@ function pedirBaja(campoId, parametro, mensaje) {
 // ---------- Registro de trabajos ----------
 
 // Convierte el texto de la medicion en filas: [hilos, INDEX ms, aceleracion, PACK ms, aceleracion]
-function filasDeMedicion(texto) {
-  var lineas = texto.split('\n');
+function filasDeMedicion(lineas) {
   var filas = [];
   for (var f = 1; f < lineas.length; f++) {
     var partes = lineas[f].split('|');
-    if (partes.length == 5) {
+    if (partes.length == 6) {
       var fila = [];
-      for (var c = 0; c < 5; c++) { fila.push(partes[c].trim()); }
+      for (var c = 0; c < 6; c++) { fila.push(partes[c].trim()); }
       filas.push(fila);
     }
   }
@@ -585,12 +597,12 @@ function filasDeMedicion(texto) {
 function tablaDeMedicion(filas) {
   var tabla = crear('table');
   var cabecera = crear('tr');
-  var titulos = ['Hilos', 'INDEX (ms)', 'Aceleración', 'PACK (ms)', 'Aceleración'];
+  var titulos = ['Hilos', 'INDEX (ms)', 'Aceleración', 'Eficiencia', 'PACK (ms)', 'Aceleración'];
   for (var i = 0; i < titulos.length; i++) { cabecera.appendChild(crear('th', 'num der', titulos[i])); }
   tabla.appendChild(cabecera);
   for (var f = 0; f < filas.length; f++) {
     var fila = crear('tr');
-    for (var c = 0; c < 5; c++) { fila.appendChild(crear('td', 'num der', filas[f][c])); }
+    for (var c = 0; c < 6; c++) { fila.appendChild(crear('td', 'num der', filas[f][c])); }
     tabla.appendChild(fila);
   }
   return tabla;
@@ -599,7 +611,7 @@ function tablaDeMedicion(filas) {
 // Barras con el tiempo de INDEX y de PACK para cada cantidad de hilos.
 function graficoDeMedicion(filas) {
   var caja = crear('div', 'grafico');
-  var grupos = [['Tiempo de INDEX', 1], ['Tiempo de PACK', 3]];
+  var grupos = [['Tiempo de INDEX', 1], ['Tiempo de PACK', 4]];
   for (var g = 0; g < grupos.length; g++) {
     var columna = grupos[g][1];
     caja.appendChild(crear('h3', '', grupos[g][0]));
@@ -639,7 +651,7 @@ function agregarRegistro(t) {
   item.appendChild(cabecera);
 
   if (t.tipo == 'benchmark' && !fallo) {
-    var filas = filasDeMedicion(t.resultado);
+    var filas = filasDeMedicion(t.detalle);
     var envoltura = crear('div', 'desborda');
     envoltura.appendChild(tablaDeMedicion(filas));
     item.appendChild(envoltura);
@@ -648,6 +660,12 @@ function agregarRegistro(t) {
   } else {
     // Los numeros grandes se muestran con separador de miles
     item.appendChild(crear('p', '', t.resultado.replace(/\d{4,}/g, function (n) { return numero(n); })));
+    if (t.detalle && t.detalle.length > 0) {
+      var tiempos = crear('details', 'orden');
+      tiempos.appendChild(crear('summary', '', 'Ver tiempos de respuesta'));
+      for (var d = 0; d < t.detalle.length; d++) { tiempos.appendChild(crear('div', '', t.detalle[d])); }
+      item.appendChild(tiempos);
+    }
   }
   if (ordenes[t.id]) { item.appendChild(ordenEquivalente('POST', ordenes[t.id])); }
   item.classList.add('nueva');
@@ -679,7 +697,7 @@ function direccion(registro) {
 
 async function buscar() {
   var caja = $('resultado');
-  var campo = document.querySelector('input[name=campo]:checked').value;
+  var campo = $('campo').value;
   var buscado = $('buscado').value.trim();
   caja.textContent = '';
   if (buscado == '') {
@@ -688,7 +706,8 @@ async function buscar() {
     return;
   }
 
-  var ruta = '/buscar?' + campo + '=' + encodeURIComponent(buscado);
+  var ruta = '/buscar?campo=' + encodeURIComponent(campo) + '&valor=' + encodeURIComponent(buscado);
+  if ($('prefijo').checked) { ruta = ruta + '&prefijo=si'; }
   if ($('comparar').checked) { ruta = ruta + '&comparar=si'; }
   var r = await llamar('GET', ruta);
   if (r == null) { return; }
@@ -752,6 +771,10 @@ $('b-index').onclick = function () { lanzar('/index?hilos=' + valor('hilosIndex'
 $('b-pack').onclick = function () { lanzar('/pack?hilos=' + valor('hilosPack')); };
 $('b-baja-ruc').onclick = function () { pedirBaja('bajaRuc', 'ruc', 'Escribe el RUC que quieres dar de baja.'); };
 $('b-baja-dep').onclick = function () { pedirBaja('bajaDep', 'dep', 'Escribe el código del departamento, por ejemplo 15.'); };
+$('b-baja-campo').onclick = function () {
+  if ($('bajaValor').value.trim() == '') { aviso('Escribe el valor que quieres dar de baja.', true); $('bajaValor').focus(); return; }
+  lanzar('/baja?campo=' + encodeURIComponent($('bajaCampo').value) + '&valor=' + valor('bajaValor'));
+};
 $('b-medir').onclick = function () { lanzar('/benchmark'); };
 $('b-buscar').onclick = buscar;
 $('buscado').onkeydown = function (ev) { if (ev.key == 'Enter') { buscar(); } };

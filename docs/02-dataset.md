@@ -44,14 +44,14 @@ Un guion `-` significa que el campo está vacío. En las filas que revisamos, la
 | Registros (filas de datos) | 779,251 |
 | RUC distintos | 441,610 |
 | Tamaño del TXT | 50,496,158 bytes |
-| Tamaño de `locales.dat` (formato binario) | 52,054,541 bytes |
+| Tamaño de los archivos F01 … F16 (formato binario) | 52,054,541 bytes |
 | Filas con RUC que no es numérico | 9 |
 
 Un mismo RUC puede tener muchos locales. Por eso la búsqueda por RUC devuelve varios registros (por ejemplo, el RUC 20100070970 tiene 1,021).
 
 ## Calidad de los datos
 
-Nueve filas tienen un RUC con caracteres que no son dígitos. Esas filas **se cargan y se guardan**, pero no entran al índice por RUC: por eso ese índice tiene 779,242 entradas y no 779,251. El índice por UBIGEO sí las incluye todas.
+Nueve filas tienen un RUC con caracteres que no son dígitos. Se cargan y se indexan como texto, igual que el resto.
 
 ## Por qué este conjunto sirve para el proyecto
 

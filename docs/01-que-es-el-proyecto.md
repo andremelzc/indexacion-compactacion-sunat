@@ -11,12 +11,12 @@ SUNAT publica los **locales anexos** de los contribuyentes: los establecimientos
 
 ## La solución
 
-Un repositorio propio de datos en disco, con dos operaciones:
+Un repositorio propio en disco, repartido en los archivos F01 … FN y gestionado por su metadata, con dos operaciones:
 
-- **INDEX():** construye un archivo de índice por campo (RUC y UBIGEO), ordenado, que permite buscar por búsqueda binaria directamente en el disco, sin cargar nada en memoria. Se obtiene una búsqueda en tiempo O(log n).
-- **PACK():** elimina físicamente los registros marcados como dados de baja y deja el archivo compacto. Como las posiciones cambian, después se vuelven a crear los índices.
+- **INDEX():** un índice por cada campo de cada archivo, para buscar por búsqueda binaria en tiempo O(log n).
+- **PACK():** elimina físicamente los registros dados de baja y rehace los índices afectados.
 
-Ambas se ejecutan **en paralelo con hilos**, porque con archivos grandes el tiempo importa.
+Las dos se ejecutan **en paralelo**: el trabajo se divide en tareas que los hilos toman de una **cola sincronizada**.
 
 ## Caso práctico
 
@@ -30,18 +30,16 @@ El enunciado pide procesamiento a gran escala **en la nube**: el proceso se ejec
 
 | Pedido | Cómo se cumple | Estado |
 |---|---|---|
-| Repositorio con registros y campos de longitud variable, un índice por campo y metadatos | `locales.dat`, `ruc.idx`, `ubigeo.idx`, `locales.meta` | Hecho |
-| INDEX() en paralelo | Lectura por rangos con un hilo cada uno, ordenamiento externo por bloques y mezcla | Hecho |
-| PACK() en paralelo | Conteo por rangos, suma de prefijos y copia en paralelo | Hecho |
-| Datos reales | Padrón Reducido de SUNAT, locales anexos | Hecho |
-| Caso práctico real | Consulta y baja de locales por RUC y por zona | Hecho |
-| De cero, sin librerías | Solo JDK | Hecho |
-| Programación en disco | `RandomAccessFile`, índices y datos siempre en archivos | Hecho |
-| Procesamiento a gran escala en la nube | Servidor HTTP listo; falta desplegarlo | **Pendiente** |
-| Disparo por llamada externa (consola, servicio) | Órdenes HTTP; se usan desde la página o con `curl` | Hecho en local |
-| Datos en una máquina fuerte en la nube | Falta subir los datos a la máquina | **Pendiente** |
+| Repositorio F1 … FN de acceso directo con longitud variable y metadata | `F01.dat` … `F16.dat` y `catalogo.meta` | Hecho |
+| Índice en cada campo, acceso en tiempo logarítmico | 12 índices por archivo, búsqueda binaria | Hecho |
+| INDEX() y PACK() en paralelo | Tareas repartidas por la cola | Hecho |
+| Cola de sincronización de procesos | `ColaTareas.java` (hilos) | Hecho |
+| HPC | Aceleración, eficiencia y tiempo de respuesta medidos | Hecho en local |
+| Caso real | Consulta y baja de locales anexos de SUNAT | Hecho |
+| Paper e investigación que sustente el proyecto | [09 · Investigación](09-investigacion.md) | Hecho |
+| Ejecución en la nube | Servidor HTTP listo; falta la máquina virtual | **Pendiente** |
 
-Esta tabla está hecha con lo que el grupo resumió del enunciado. Si el documento original pide algo más, hay que agregarlo aquí.
+La tabla junta el documento «Trabajo de aplicación», el temario del curso y los mensajes del profesor. El documento no menciona la nube.
 
 ## Lo que el proyecto no es
 

@@ -28,7 +28,7 @@ Abre `http://localhost:8080`.
 ## Orden para probar de cero
 
 1. **Cargar datos** (un par de segundos).
-2. **Crear índices** con 2 hilos.
+2. **Crear índices** con 4 hilos.
 3. Buscar el RUC `20100070970`, marcando «Comparar con recorrer el archivo completo».
 4. **Dar de baja un departamento**, con el código `15`.
 5. **Compactar archivo** con 4 hilos: la tira del archivo se encoge.
@@ -43,7 +43,7 @@ La página resalta en azul el paso que toca y lo explica en una línea.
 - **Conectado / Sin conexión / Clave incorrecta:** si la página logra hablar con el servidor.
 
 ### El archivo
-- **El número grande:** lo que ocupa hoy `locales.dat` en el disco del servidor.
+- **El número grande:** lo que ocupan hoy los archivos F01 … F16 en el disco del servidor.
 - **La tira de colores:** el archivo dibujado como una barra. **Azul**, «En uso»: registros válidos. **Rayado rojo**, «Bajas sin compactar»: registros dados de baja que todavía ocupan espacio. **Hueco punteado**, «Liberado por PACK»: espacio recuperado al compactar. La escala se toma del mayor tamaño que la página ha visto en ese navegador.
 - **Registros activos / Bajas sin compactar / Índices creados:** el mismo estado, en cifras.
 - **Siguiente paso:** el proceso que conviene ejecutar ahora.
@@ -51,17 +51,18 @@ La página resalta en azul el paso que toca y lo explica en una línea.
 
 ### Procesos en el servidor
 Todos se ejecutan en el servidor, no en tu computadora.
-- **Cargar datos:** lee el TXT de SUNAT y construye `locales.dat`. Borra los índices anteriores.
-- **Crear índices (con N hilos):** INDEX(). Ordena por RUC y por UBIGEO para poder buscar sin recorrer el archivo entero.
+- **Cargar datos:** lee el TXT de SUNAT y lo reparte en F01 … F16 con su metadata. Borra los índices anteriores.
+- **Crear índices (con N hilos):** INDEX(). Crea un índice por cada campo de cada archivo, con la cola de tareas.
 - **Compactar archivo (con N hilos):** PACK(). Elimina de verdad las bajas y vuelve a crear los índices.
 - **Dar de baja por RUC:** marca todos los locales de ese RUC. No achica el archivo.
+- **Dar de baja por campo:** marca los locales cuyo campo sea exactamente ese valor.
 - **Dar de baja un departamento:** marca todos los locales de ese departamento. El código son los dos primeros dígitos del UBIGEO; el 15 es Lima. No achica el archivo.
 - **Medir con 1, 2, 4 y 8 hilos:** repite la carga, los índices y la compactación con cada cantidad de hilos, y muestra una tabla y un gráfico. Al terminar recarga los datos originales.
 
 > Las bajas **no achican el archivo**: solo lo marcan. Lo que lo achica es **Compactar archivo**.
 
 ### Buscar con el índice
-- **RUC / UBIGEO:** el campo por el que se busca. **Valor:** el número a buscar.
+- **Campo:** cualquiera de los 12. **Valor:** lo que se busca. **Los que empiezan con ese valor:** búsqueda por el comienzo.
 - **Comparar con recorrer el archivo completo:** hace la búsqueda también sin índice, para mostrar la diferencia de tiempo.
 - **Resultado:** cuántos locales se encontraron, en cuánto tiempo, las barras de comparación y una tabla con RUC, UBIGEO y dirección (primeros 10). Debajo, «Ver la orden equivalente en consola» muestra el `curl` que hace lo mismo.
 
@@ -81,6 +82,8 @@ La misma operación que hace la página se puede lanzar así. Cambia `localhost:
 | Cargar datos | `curl -X POST -H "X-Clave: demo" http://localhost:8080/cargar` |
 | INDEX con 4 hilos | `curl -X POST -H "X-Clave: demo" "http://localhost:8080/index?hilos=4"` |
 | Cómo va un trabajo | `curl -H "X-Clave: demo" http://localhost:8080/estado/1` |
+| Buscar por cualquier campo | `curl -H "X-Clave: demo" "http://localhost:8080/buscar?campo=NOMBRE+DE+VIA&valor=BRASIL"` |
+| Dar de baja por cualquier campo | `curl -X POST -H "X-Clave: demo" "http://localhost:8080/baja?campo=MANZANA&valor=A"` |
 | Buscar por RUC | `curl -H "X-Clave: demo" "http://localhost:8080/buscar?ruc=20100070970"` |
 | Buscar por UBIGEO | `curl -H "X-Clave: demo" "http://localhost:8080/buscar?ubigeo=250101"` |
 | Comparar índice y recorrido completo | `curl -H "X-Clave: demo" "http://localhost:8080/buscar?ruc=20100070970&comparar=si"` |
