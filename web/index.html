@@ -671,6 +671,13 @@ function ordenEquivalente(metodo, ruta) {
   return detalle;
 }
 
+// Pone separador de miles a las cantidades. En una baja, lo que va antes del ultimo ": "
+// incluye el valor buscado (un RUC, un UBIGEO): es un identificador y se deja como esta.
+function conMiles(tipo, texto) {
+  var corte = (tipo == 'baja') ? texto.lastIndexOf(': ') + 1 : 0;
+  return texto.slice(0, corte) + texto.slice(corte).replace(/\d{4,}/g, function (n) { return numero(n); });
+}
+
 function agregarRegistro(t) {
   var vacio = $('vacio');
   if (vacio) { vacio.remove(); }
@@ -693,8 +700,7 @@ function agregarRegistro(t) {
     item.appendChild(crear('p', 'nota', 'Aceleración es el tiempo con 1 hilo dividido entre el tiempo con N hilos.'));
     item.appendChild(graficoDeMedicion(filas));
   } else {
-    // Los numeros grandes se muestran con separador de miles
-    item.appendChild(crear('p', '', t.resultado.replace(/\d{4,}/g, function (n) { return numero(n); })));
+    item.appendChild(crear('p', '', conMiles(t.tipo, t.resultado)));
     if (t.detalle && t.detalle.length > 0) {
       var tiempos = crear('details', 'orden');
       tiempos.appendChild(crear('summary', '', 'Ver tiempos de respuesta'));
